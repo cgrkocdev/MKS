@@ -25,17 +25,16 @@ import {
   Trash2,
   UserRound,
   X,
-  Coins,
-  Wallet,
-  Clock3,
-  Users,
   ShieldCheck,
   Zap,
   BarChart3,
+  Bell,
   Filter,
+  Clock3,
+  Settings,
 } from "lucide-react";
 type Page =
-  "home" | "cash-in" | "transfer" | "currency" | "cash-out" | "planning" | ReportPage;
+  "home" | "cash-in" | "transfer" | "currency" | "cash-out" | "planning" | "settings-users" | "settings-personnel" | "settings-payroll" | ReportPage;
 export type Row = {
   kind?: "cash-in" | "cash-out" | "transfer" | "currency";
   movementType?: string;
@@ -91,9 +90,23 @@ export type PaymentUnit = {
   region: string;
   phone: string;
   status: "AKTİF" | "PASİF";
+  title?: string;
+  monthlySalary?: number;
+  tcNumber?: string;
+  sgkNumber?: string;
+  iban?: string;
+  hireDate?: string;
+  workDays?: number;
+  sgkEmployeeRate?: number;
+  unemploymentEmployeeRate?: number;
+  incomeTaxRate?: number;
+  stampTaxRate?: number;
+  sgkEmployerRate?: number;
+  unemploymentEmployerRate?: number;
 };
 const today = new Date().toLocaleDateString("sv-SE"),
   branch = "YEDİRENK DERNEĞİ (GENEL MERKEZ)";
+const months = ["OCAK", "ŞUBAT", "MART", "NİSAN", "MAYIS", "HAZİRAN", "TEMMUZ", "AĞUSTOS", "EYLÜL", "EKİM", "KASIM", "ARALIK"];
 let lastNumericId = Date.now() * 1000;
 const createNumericId = () => {
   lastNumericId = Math.max(Date.now() * 1000, lastNumericId + 1);
@@ -213,17 +226,16 @@ const partnerCatalog: Array<{
 const partnerNames = partnerCatalog.map((partner) => partner.name);
 export const planningGroupTypes: Record<string, string[]> = {
   PARTNER: partnerNames,
-  "CARİ GİDERLER": [
+  "CARİ": [
     "KİRA",
     "AİDAT",
     "MUHASEBE",
     "BANKA MASRAFLARI",
     "VERGİ VE HARÇLAR",
     "SİGORTA",
+    "SSK",
     "KARGO VE KURYE",
     "DİĞER CARİ GİDER",
-  ],
-  FATURALAR: [
     "ELEKTRİK",
     "SU",
     "DOĞALGAZ",
@@ -232,18 +244,6 @@ export const planningGroupTypes: Record<string, string[]> = {
     "MOBİL HAT",
     "YAKIT",
     "DİĞER FATURA",
-  ],
-  "PERSONEL GİDERLERİ": [
-    "MAAŞ",
-    "SGK PRİMİ",
-    "YOL",
-    "YEMEK",
-    "AVANS",
-    "PRİM / İKRAMİYE",
-    "TAZMİNAT",
-    "DİĞER PERSONEL GİDERİ",
-  ],
-  "ALIŞVERİŞ": [
     "OFİS MALZEMESİ",
     "TEMİZLİK MALZEMESİ",
     "GIDA",
@@ -253,8 +253,23 @@ export const planningGroupTypes: Record<string, string[]> = {
     "BAKIM / ONARIM",
     "DİĞER ALIŞVERİŞ",
   ],
+  PERSONEL: [
+    "MAAŞ",
+    "SGK PRİMİ",
+    "YOL",
+    "YEMEK",
+    "AVANS",
+    "PRİM / İKRAMİYE",
+    "TEŞVİK",
+    "HUZUR HAKKI",
+    "TAZMİNAT",
+    "DİĞER PERSONEL GİDERİ",
+  ],
 };
 export const planningGroups = Object.keys(planningGroupTypes);
+const normalizePlanningGroup = (group: string) =>
+  group === "PARTNER" ? "PARTNER" : group === "PERSONEL" || group === "PERSONEL GİDERLERİ" ? "PERSONEL" : "CARİ";
+const normalizePlan = (plan: Plan): Plan => ({ ...plan, type: normalizePlanningGroup(plan.type) });
 export const partnerPlanTypeGroups: Record<string, string[]> = {
   "FİTRE - FİDYE - YEMİN KEFARETİ": ["FİDYE", "FİTRE", "YEMİN KEFARETİ"],
   "GAZZE YARDIMLARI": [
@@ -665,7 +680,7 @@ const partnerUnitsSeed: PaymentUnit[] = partnerCatalog.map((partner, index) => (
   status: partner.status,
 }));
 const expenseUnitsSeed: PaymentUnit[] = planningGroups
-  .filter((group) => group !== "PARTNER")
+  .filter((group) => group !== "PARTNER" && group !== "PERSONEL")
   .flatMap((group, groupIndex) =>
     planningGroupTypes[group].map((name, typeIndex) => ({
       id: 1000 + groupIndex * 100 + typeIndex,
@@ -682,7 +697,7 @@ const expenseUnitsSeed: PaymentUnit[] = planningGroups
 const paymentUnitsSeed: PaymentUnit[] = [...partnerUnitsSeed, ...expenseUnitsSeed];
 const completePaymentUnits = (saved: unknown): PaymentUnit[] => {
   const savedUnits = Array.isArray(saved) ? saved as PaymentUnit[] : [];
-  return paymentUnitsSeed.map((catalogUnit) => {
+  const catalog = paymentUnitsSeed.map((catalogUnit) => {
     const stored = savedUnits.find(
       (unit) => unit?.name === catalogUnit.name && unit?.group === catalogUnit.group,
     );
@@ -690,32 +705,45 @@ const completePaymentUnits = (saved: unknown): PaymentUnit[] => {
       ? { ...stored, name: catalogUnit.name, group: catalogUnit.group, country: catalogUnit.country, region: catalogUnit.region }
       : catalogUnit;
   });
+  const custom = savedUnits
+    .map((unit) => ({ ...unit, group: normalizePlanningGroup(unit.group) }))
+    .filter((unit) => unit?.name && !catalog.some((item) => item.name === unit.name && item.group === unit.group))
+    .filter((unit) => unit.group !== "PERSONEL" || !planningGroupTypes.PERSONEL.includes(unit.name));
+  return [...catalog, ...custom];
 };
 
 export default function Home() {
   const [page, setPage] = useState<Page>("home"),
-    [open, setOpen] = useState<"in" | "out" | "plan" | "reports" | null>(null),
+    [open, setOpen] = useState<"in" | "reports" | "settings" | null>(null),
     [rows, setRows] = useState<Row[]>([]),
     [plans, setPlans] = useState<Plan[]>([]),
     [units, setUnits] = useState<PaymentUnit[]>(paymentUnitsSeed),
-    [paying, setPaying] = useState<Plan | null>(null),
+    [paying, setPaying] = useState<{ plan: Plan; correction: boolean } | null>(null),
     [notice, setNotice] = useState(""),
     [mobile, setMobile] = useState(false),
     [authenticated, setAuthenticated] = useState(false),
+    [currentUser, setCurrentUser] = useState(""),
+    [currentRole, setCurrentRole] = useState<"admin" | "user">("user"),
     [authReady, setAuthReady] = useState(false),
-    [dataReady, setDataReady] = useState(false);
+    [dataReady, setDataReady] = useState(false),
+    [navigating, setNavigating] = useState(false),
+    [notificationsOpen, setNotificationsOpen] = useState(false),
+    [notificationsSeen, setNotificationsSeen] = useState(false);
   const revisionRef = useRef(0);
   const remoteSignatureRef = useRef("");
   const latestStateRef = useRef({ rows, plans, units });
   const savingRef = useRef(false);
   const saveTimerRef = useRef<number | null>(null);
+  const navigationTimerRef = useRef<number | null>(null);
   latestStateRef.current = { rows, plans, units };
   useEffect(() => {
     const restoreSession = async () => {
       try {
         const response = await fetch("/api/auth", { cache: "no-store" });
-        const result = await response.json() as { authenticated?: boolean };
+        const result = await response.json() as { authenticated?: boolean; username?: string; role?: "admin" | "user" };
         setAuthenticated(Boolean(result.authenticated));
+        setCurrentUser(result.username ?? "");
+        setCurrentRole(result.role ?? "user");
       } catch {
         setAuthenticated(false);
       } finally {
@@ -879,7 +907,7 @@ export default function Home() {
     let stopped = false;
     const applyRemote = (state: { revision: number; rows: Row[]; plans: Plan[]; units: PaymentUnit[] }) => {
       const sharedUnits = state.units.length ? completePaymentUnits(state.units) : paymentUnitsSeed;
-      const snapshot = { rows: state.rows, plans: state.plans, units: sharedUnits };
+      const snapshot = { rows: state.rows, plans: state.plans.map(normalizePlan), units: sharedUnits };
       revisionRef.current = state.revision;
       remoteSignatureRef.current = JSON.stringify(snapshot);
       latestStateRef.current = snapshot;
@@ -887,14 +915,13 @@ export default function Home() {
       setPlans(snapshot.plans);
       setUnits(snapshot.units);
     };
-    const loadRemote = async (showFeedback = false) => {
+    const loadRemote = async () => {
       try {
         const response = await fetch(`/api/state?t=${Date.now()}`, { cache: "no-store" });
         if (!response.ok) throw new Error("Ortak veriler alınamadı.");
         const state = await response.json() as { revision: number; rows: Row[]; plans: Plan[]; units: PaymentUnit[] };
         if (stopped) return;
         applyRemote(state);
-        if (showFeedback) setNotice("Başka bilgisayardaki son değişiklikler yüklendi.");
         ["mks-finance-snapshot", "mks-cash-rows", "mks-payment-plans", "mks-payment-units"].forEach((key) => localStorage.removeItem(key));
       } catch {
         if (!stopped) setNotice("Merkezi veritabanına ulaşılamadı. Bağlantıyı kontrol edin.");
@@ -908,7 +935,7 @@ export default function Home() {
       if (!savingRef.current && currentSignature === remoteSignatureRef.current) void loadRemote();
     }, 5000);
     const onVisible = () => {
-      if (document.visibilityState === "visible" && !savingRef.current) void loadRemote(true);
+      if (document.visibilityState === "visible" && !savingRef.current) void loadRemote();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
@@ -936,7 +963,7 @@ export default function Home() {
           if (!latest.ok) throw new Error();
           const state = await latest.json() as { revision: number; rows: Row[]; plans: Plan[]; units: PaymentUnit[] };
           const sharedUnits = state.units.length ? completePaymentUnits(state.units) : paymentUnitsSeed;
-          const remote = { rows: state.rows, plans: state.plans, units: sharedUnits };
+          const remote = { rows: state.rows, plans: state.plans.map(normalizePlan), units: sharedUnits };
           revisionRef.current = state.revision;
           remoteSignatureRef.current = JSON.stringify(remote);
           latestStateRef.current = remote;
@@ -971,10 +998,17 @@ export default function Home() {
     return () => window.clearTimeout(timer);
   }, [notice]);
   const go = (p: Page) => {
+    if (p === page) { setMobile(false); return; }
+    setNavigating(true);
     setPage(p);
     setMobile(false);
+    if (navigationTimerRef.current) window.clearTimeout(navigationTimerRef.current);
+    navigationTimerRef.current = window.setTimeout(() => setNavigating(false), 360);
   };
-  if (!authReady) return <div className="auth-loading">MKS</div>;
+  useEffect(() => () => {
+    if (navigationTimerRef.current) window.clearTimeout(navigationTimerRef.current);
+  }, []);
+  if (!authReady) return <MksLoader message="Güvenli oturum hazırlanıyor" />;
   if (!authenticated)
     return (
       <Login
@@ -985,16 +1019,26 @@ export default function Home() {
             body: JSON.stringify({ username, password, remember }),
           });
           if (response.ok) {
+            const result = await response.json() as { username?: string; role?: "admin" | "user" };
             setDataReady(false);
             setAuthenticated(true);
+            setCurrentUser(result.username ?? username);
+            setCurrentRole(result.role ?? "user");
           }
           return response.ok;
         }}
       />
     );
-  if (!dataReady) return <div className="auth-loading">Ortak veriler yükleniyor...</div>;
+  if (!dataReady) return <MksLoader message="Finansal veriler yükleniyor" />;
+  const notificationLimit = new Date(`${today}T00:00:00`);
+  notificationLimit.setDate(notificationLimit.getDate() + 7);
+  const notificationLimitIso = notificationLimit.toLocaleDateString("sv-SE");
+  const dueNotifications = plans
+    .filter((plan) => plan.amount - plan.paid > 0 && isValidIsoDate(plan.due) && plan.due >= today && plan.due <= notificationLimitIso)
+    .sort((a, b) => a.due.localeCompare(b.due));
   return (
     <div className="shell">
+      {navigating ? <MksLoader compact message="Ekran hazırlanıyor" /> : null}
       {mobile && <button className="menu-backdrop" aria-label="Menüyü kapat" onClick={() => setMobile(false)} />}
       <aside className={mobile ? "side show" : "side"}>
         <div className="side-brand" onClick={() => go("home")}>
@@ -1047,39 +1091,36 @@ export default function Home() {
           <Nav
             text="KASA ÇIKIŞ"
             active={page === "cash-out"}
-            open={open === "out"}
-            click={() => setOpen(open === "out" ? null : "out")}
+            open={false}
+            expandable={false}
+            click={() => go("cash-out")}
             icon={<Banknote />}
           />
-          {open === "out" && (
-            <div className="sub">
-              <Sub
-                text="Kasa Çıkış"
-                on={page === "cash-out"}
-                click={() => go("cash-out")}
-              />
-            </div>
-          )}
           <Nav text="RAPORLAR" active={page in reportTitles} open={open === "reports"} click={() => setOpen(open === "reports" ? null : "reports")} icon={<FileSpreadsheet />} />
           {open === "reports" && <div className="sub">{Object.entries(reportTitles).map(([key, label]) => <Sub key={key} text={label} on={page === key} click={() => go(key as ReportPage)} />)}</div>}
           <Nav
             text="PLANLAMA"
             active={page === "planning"}
-            open={open === "plan"}
-            click={() => setOpen(open === "plan" ? null : "plan")}
+            open={false}
+            expandable={false}
+            click={() => go("planning")}
             icon={<CalendarDays />}
           />
-          {open === "plan" && (
-            <div className="sub">
-              <Sub
-                text="Firma Ödeme Planlama"
-                on={page === "planning"}
-                click={() => go("planning")}
-              />
-            </div>
-          )}
+          {currentRole === "admin" ? <>
+            <Nav
+              text="AYARLAR"
+              active={page.startsWith("settings-")}
+              open={open === "settings"}
+              click={() => setOpen(open === "settings" ? null : "settings")}
+              icon={<Settings />}
+            />
+            {open === "settings" && <div className="sub">
+              <Sub text="Kullanıcı Yönetimi" on={page === "settings-users"} click={() => go("settings-users")} />
+              <Sub text="Personel Yönetimi" on={page === "settings-personnel"} click={() => go("settings-personnel")} />
+              <Sub text="Bordro İşlemleri" on={page === "settings-payroll"} click={() => go("settings-payroll")} />
+            </div>}
+          </> : null}
         </nav>
-        <div className="brand-story"><div className="mountain-art" aria-hidden="true" /><p>Sağlam finans,<br />sürdürülebilir yarınlar.</p><span /></div>
         <div className="year">
           <small>ÇALIŞMA DÖNEMİ</small>
           <b>MKS 2026</b>
@@ -1102,9 +1143,41 @@ export default function Home() {
             KASA <span>›</span> {title(page)}
           </div>
           <div className="profile">
-            <span className="profile-avatar">AS</span>
+            <span className="profile-avatar">{(currentUser || "MKS").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toLocaleUpperCase("tr-TR")}</span>
             <div>
-              ARAFAT ŞİMŞEK <small>{branch}</small>
+              {currentUser || "MKS KULLANICISI"} <small>{branch}</small>
+            </div>
+            <div className="notification-center">
+              <button
+                className={`notification-trigger ${dueNotifications.length && !notificationsSeen ? "unread" : ""}`}
+                type="button"
+                aria-label={`Bildirimler${dueNotifications.length ? `, ${dueNotifications.length} ödeme uyarısı` : ""}`}
+                aria-expanded={notificationsOpen}
+                onClick={() => setNotificationsOpen((current) => !current)}
+              >
+                <Bell />
+                {dueNotifications.length ? <span>{dueNotifications.length}</span> : null}
+              </button>
+              {notificationsOpen ? <div className="notification-panel">
+                <div className="notification-panel-title">
+                  <div><strong>Bildirimler</strong><small>7 gün içinde vadesi gelen ödemeler</small></div>
+                  <div className="notification-panel-actions">
+                    {dueNotifications.length && !notificationsSeen ? <button className="notification-mark-read" type="button" onClick={() => setNotificationsSeen(true)}>Okundu olarak işaretle</button> : null}
+                    <button type="button" aria-label="Bildirimleri kapat" onClick={() => setNotificationsOpen(false)}><X /></button>
+                  </div>
+                </div>
+                <div className="notification-list">
+                  {dueNotifications.length ? dueNotifications.map((plan) => <button
+                    type="button"
+                    className="notification-item"
+                    key={plan.id}
+                    onClick={() => { setNotificationsOpen(false); go("cash-out"); }}
+                  >
+                    <span><Clock3 /></span>
+                    <div><strong>{plan.company}</strong><small>{plan.planType ?? plan.group} · {plan.group}</small><b>{fmt(Math.max(0, plan.amount - plan.paid), currencyCode(plan.currency))} · {formatDate(plan.due)}</b></div>
+                  </button>) : <div className="notification-empty"><CheckCircle2 /><span>Önümüzdeki 7 gün içinde vadesi gelen ödeme yok.</span></div>}
+                </div>
+              </div> : null}
             </div>
             <CircleUserRound />
             <button
@@ -1114,21 +1187,29 @@ export default function Home() {
               onClick={async () => {
                 await fetch("/api/auth", { method: "DELETE" });
                 setAuthenticated(false);
+                setCurrentUser("");
               }}
             >
               <LogOut />
             </button>
           </div>
         </header>
+        {dueNotifications.length && !notificationsSeen ? <button
+          type="button"
+          className="global-notification-reminder"
+          onClick={() => setNotificationsOpen(true)}
+        ><Bell /><strong>Bildirim kutunuzu kontrol edin</strong><span>7 gün içinde vadesi gelen {dueNotifications.length} ödeme bulunuyor.</span></button> : null}
         <div className="workspace">
           {page in reportTitles ? (
             <Reports key={page} type={page as ReportPage} rows={rows} plans={plans} units={units} />
           ) : page === "home" ? (
             <Summary rows={rows} />
           ) : page === "planning" ? (
-            <Planning plans={plans} setPlans={setPlans} units={units} setUnits={setUnits} openPay={setPaying} />
+            <Planning plans={plans} setPlans={setPlans} units={units} setUnits={setUnits} openPay={(plan) => setPaying({ plan, correction: false })} />
+          ) : page.startsWith("settings-") ? (
+            <UserSettings view={page as "settings-users" | "settings-personnel" | "settings-payroll"} units={units} setUnits={setUnits} plans={plans} setPlans={setPlans} rows={rows} />
           ) : page === "cash-out" ? (
-            <CashOut plans={plans} rows={rows} units={units} openPay={setPaying} />
+            <CashOut plans={plans} rows={rows} units={units} openPay={(plan, correction = false) => setPaying({ plan, correction })} />
           ) : (
             <CashPage key={page} type={page as "cash-in" | "transfer" | "currency"} rows={rows} setRows={setRows} />
           )}
@@ -1137,17 +1218,49 @@ export default function Home() {
       </main>
       {paying && (
         <Payment
-          plan={paying}
-          transactions={rows.filter((row) => row.planId === paying.id)}
+          plan={paying.plan}
+          correction={paying.correction}
+          transactions={rows.filter((row) => row.planId === paying.plan.id)}
           rows={rows}
+          units={units}
+          currentUser={currentUser}
           close={() => setPaying(null)}
           pay={(amount, account, note) => {
-            const remaining = Math.max(0, paying.amount - paying.paid);
+            const activePlan = paying.plan;
+            if (paying.correction) {
+              const correctedPaid = Math.min(amount, activePlan.amount);
+              if (correctedPaid <= 0) return;
+              setPlans(plans.map((plan) => plan.id === activePlan.id ? {
+                ...plan,
+                paid: correctedPaid,
+                account,
+                lastPaidDate: today,
+                payment: planStatus(plan.amount, correctedPaid),
+              } : plan));
+              setRows([
+                {
+                  id: createNumericId(),
+                  date: today,
+                  movement: "ÇIKIŞ",
+                  payment: accounts.find((item) => item.name === account)?.type ?? "NAKİT",
+                  account,
+                  amount: correctedPaid,
+                  currency: activePlan.currency,
+                  note: `${activePlan.company} - ${note || activePlan.group} (güncellendi)`,
+                  planId: activePlan.id,
+                },
+                ...rows.filter((row) => row.planId !== activePlan.id),
+              ]);
+              setNotice(`${fmt(correctedPaid, activePlan.currency)} tutarındaki ödeme güncellendi.`);
+              setPaying(null);
+              return;
+            }
+            const remaining = Math.max(0, activePlan.amount - activePlan.paid);
             const paidAmount = Math.min(amount, remaining);
             if (paidAmount <= 0) return;
             setPlans(
               plans.map((p) =>
-                p.id === paying.id
+                p.id === activePlan.id
                   ? {
                       ...p,
                       paid: p.paid + paidAmount,
@@ -1166,14 +1279,14 @@ export default function Home() {
                 payment: accounts.find((item) => item.name === account)?.type ?? "NAKİT",
                 account,
                 amount: paidAmount,
-                currency: paying.currency,
-                note: `${paying.company} - ${note || paying.group}`,
-                planId: paying.id,
+                currency: activePlan.currency,
+                note: `${activePlan.company} - ${note || activePlan.group}`,
+                planId: activePlan.id,
               },
               ...rows,
             ]);
             setNotice(
-              `${fmt(paidAmount, paying.currency)} ödeme kaydedildi ve ${account} hesabından düşüldü.`,
+              `${fmt(paidAmount, activePlan.currency)} ödeme kaydedildi ve ${account} hesabından düşüldü.`,
             );
             setPaying(null);
           }}
@@ -1190,6 +1303,19 @@ export default function Home() {
       ) : null}
     </div>
   );
+}
+
+function MksLoader({ message, compact = false }: { message: string; compact?: boolean }) {
+  return <div className={compact ? "mks-loader mks-loader-overlay" : "mks-loader"} role="status" aria-live="polite" aria-label={message}>
+    <div className="mks-loader-glow" aria-hidden="true" />
+    <div className="mks-loader-card">
+      <div className="mks-loader-logo"><Image src={mksLogo} alt="MKS" priority={!compact} /></div>
+      <div className="mks-loader-orbit" aria-hidden="true"><i /><i /><i /></div>
+      <strong>{message}</strong>
+      <span>Güvenli finansal çözümler</span>
+      <div className="mks-loader-progress" aria-hidden="true"><b /></div>
+    </div>
+  </div>;
 }
 
 function Login({ onLogin }: { onLogin: (username: string, password: string, remember: boolean) => Promise<boolean> }) {
@@ -1367,6 +1493,9 @@ function title(p: Page) {
       currency: "KASA VİRMAN",
       "cash-out": "KASA ÇIKIŞ",
       planning: "FİRMA ÖDEME PLANLAMA",
+      "settings-users": "KULLANICI YÖNETİMİ",
+      "settings-personnel": "PERSONEL YÖNETİMİ",
+      "settings-payroll": "BORDRO İŞLEMLERİ",
       ...reportTitles,
     } as const
   )[p];
@@ -1651,10 +1780,13 @@ function Summary({ rows }: { rows: Row[] }) {
   );
 }
 
-function CashOut({ plans, rows, units, openPay }: { plans: Plan[]; rows: Row[]; units: PaymentUnit[]; openPay: (plan: Plan) => void }) {
+const cashOutCategory = (group: string) => group === "PARTNER" ? "PARTNER" : group === "PERSONEL" ? "PERSONEL" : "CARİ";
+
+function CashOut({ plans, rows, units, openPay }: { plans: Plan[]; rows: Row[]; units: PaymentUnit[]; openPay: (plan: Plan, correction?: boolean) => void }) {
   const [advancedSearch, setAdvancedSearch] = useState("");
   const emptyQuery = {
     group: "TÜMÜ",
+    country: "TÜMÜ",
     planType: "TÜMÜ",
     subgroup: "TÜMÜ",
     company: "TÜMÜ",
@@ -1664,33 +1796,30 @@ function CashOut({ plans, rows, units, openPay }: { plans: Plan[]; rows: Row[]; 
     status: "TÜMÜ",
     entryStartDate: "",
     entryEndDate: "",
-    startDate: "",
-    endDate: "",
   };
   const [query, setQuery] = useState(emptyQuery);
-  const [appliedQuery, setAppliedQuery] = useState<typeof emptyQuery>({ ...emptyQuery });
-  const availableGroups = Array.from(new Set([
-    ...planningGroups,
-    ...plans.map((plan) => plan.type).filter(Boolean),
-  ])).sort((a, b) => a.localeCompare(b, "tr-TR"));
-  const groupCompanies = query.group === "PARTNER" ? partnerNames : Array.from(new Set([
+  const availableGroups = ["PARTNER", "CARİ", "PERSONEL"];
+  const categoryPlans = plans.filter((plan) => query.group === "TÜMÜ" || cashOutCategory(plan.type) === query.group);
+  const countryOptions = Array.from(new Set([
+    ...partnerCatalog.map((partner) => partner.country),
+    ...units.filter((unit) => cashOutCategory(unit.group) === "PARTNER").map((unit) => unit.country),
+  ].filter(Boolean))).sort((a, b) => a.localeCompare(b, "tr-TR"));
+  const groupCompanies = Array.from(new Set([
     ...units
-      .filter((unit) => query.group === "TÜMÜ" || unit.group === query.group)
+      .filter((unit) => (query.group === "TÜMÜ" || cashOutCategory(unit.group) === query.group) && (query.country === "TÜMÜ" || unit.country === query.country))
       .map((unit) => unit.name),
     ...plans
-      .filter((plan) => query.group === "TÜMÜ" || plan.type === query.group)
+      .filter((plan) => {
+        const unit = units.find((item) => item.name === plan.company && item.group === plan.type);
+        return (query.group === "TÜMÜ" || cashOutCategory(plan.type) === query.group) && (query.country === "TÜMÜ" || unit?.country === query.country);
+      })
       .map((plan) => plan.company),
   ])).sort((a, b) => a.localeCompare(b, "tr-TR"));
-  const queryPlanTypes = query.group === "PARTNER"
-    ? partnerPlanTypes
-    : query.group !== "TÜMÜ"
-      ? planningGroupTypes[query.group] ?? []
-      : Array.from(new Set(plans.map((plan) => plan.planType ?? plan.company)));
-  const querySubgroups = query.group === "PARTNER" && query.planType !== "TÜMÜ"
-    ? partnerPlanTypeGroups[query.planType] ?? []
-    : query.planType !== "TÜMÜ"
-      ? Array.from(new Set(plans.filter((plan) => (plan.planType ?? plan.company) === query.planType).map((plan) => plan.group)))
-      : Array.from(new Set(plans.map((plan) => plan.group)));
+  const activityPlans = categoryPlans.filter((plan) => query.company === "TÜMÜ" || plan.company === query.company);
+  const queryPlanTypes = Array.from(new Set(activityPlans.map((plan) => plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company))));
+  const querySubgroups = Array.from(new Set(activityPlans
+    .filter((plan) => query.planType === "TÜMÜ" || (plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)) === query.planType)
+    .map((plan) => plan.group)));
   const options = (values: string[]) => ["TÜMÜ", ...Array.from(new Set(values.filter(Boolean))).sort()];
   const updateQuery = (key: keyof typeof emptyQuery, value: string) => setQuery((current) => ({ ...current, [key]: value }));
   const normalizeSearchText = (value: unknown) => String(value ?? "")
@@ -1717,21 +1846,27 @@ function CashOut({ plans, rows, units, openPay }: { plans: Plan[]; rows: Row[]; 
       status,
       plan.description,
     ].join(" "));
-    return (appliedQuery.group === "TÜMÜ" || plan.type === appliedQuery.group)
-      && (appliedQuery.planType === "TÜMÜ" || (plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)) === appliedQuery.planType)
-      && (appliedQuery.subgroup === "TÜMÜ" || plan.group === appliedQuery.subgroup)
-      && (appliedQuery.company === "TÜMÜ" || plan.company === appliedQuery.company)
-      && (appliedQuery.year === "TÜMÜ" || plan.year === appliedQuery.year)
-      && (appliedQuery.month === "TÜMÜ" || plan.month === appliedQuery.month)
-      && (appliedQuery.currency === "TÜMÜ" || plan.currency === appliedQuery.currency)
-      && (appliedQuery.status === "TÜMÜ" || status === appliedQuery.status)
-      && (!appliedQuery.entryStartDate || (plan.entryDate ?? plan.invoiceDate) >= appliedQuery.entryStartDate)
-      && (!appliedQuery.entryEndDate || (plan.entryDate ?? plan.invoiceDate) <= appliedQuery.entryEndDate)
-      && (!appliedQuery.startDate || plan.due >= appliedQuery.startDate)
-      && (!appliedQuery.endDate || plan.due <= appliedQuery.endDate)
+    const unit = units.find((item) => item.name === plan.company && item.group === plan.type);
+    return (query.group === "TÜMÜ" || cashOutCategory(plan.type) === query.group)
+      && (query.country === "TÜMÜ" || unit?.country === query.country)
+      && (query.planType === "TÜMÜ" || (plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)) === query.planType)
+      && (query.subgroup === "TÜMÜ" || plan.group === query.subgroup)
+      && (query.company === "TÜMÜ" || plan.company === query.company)
+      && (query.year === "TÜMÜ" || plan.year === query.year)
+      && (query.month === "TÜMÜ" || plan.month === query.month)
+      && (query.currency === "TÜMÜ" || currencyCode(plan.currency) === query.currency)
+      && (query.status === "TÜMÜ" || (query.status === "ÖDENMEDİ" ? status !== "ÖDENDİ" : status === query.status))
+      && (!query.entryStartDate || (plan.entryDate ?? plan.invoiceDate) >= query.entryStartDate)
+      && (!query.entryEndDate || (plan.entryDate ?? plan.invoiceDate) <= query.entryEndDate)
       && searchTerms.every((term) => searchableText.includes(term));
   }).sort((a, b) => b.due.localeCompare(a.due));
   const currencyVisible = visible;
+  const oneWeekLater = new Date(`${today}T00:00:00`);
+  oneWeekLater.setDate(oneWeekLater.getDate() + 7);
+  const oneWeekLaterIso = oneWeekLater.toLocaleDateString("sv-SE");
+  const dueSoonPlans = plans.filter((plan) =>
+    plan.amount - plan.paid > 0 && isValidIsoDate(plan.due) && plan.due >= today && plan.due <= oneWeekLaterIso,
+  );
   return (
     <section className="cash-out-panel">
       <div className="cash-out-heading">
@@ -1745,16 +1880,30 @@ function CashOut({ plans, rows, units, openPay }: { plans: Plan[]; rows: Row[]; 
           <Field l="GRUP ADI">
             <Select
               v={query.group}
-              set={(value) => setQuery((current) => ({ ...current, group: value, planType: "TÜMÜ", subgroup: "TÜMÜ", company: "TÜMÜ" }))}
+              set={(value) => setQuery((current) => ({ ...current, group: value, country: "TÜMÜ", planType: "TÜMÜ", subgroup: "TÜMÜ", company: "TÜMÜ" }))}
               o={["TÜMÜ", ...availableGroups]}
+            />
+          </Field>
+          <Field l="ÜLKE">
+            <Select
+              v={query.country}
+              set={(value) => setQuery((current) => ({
+                ...current,
+                group: value === "TÜMÜ" ? current.group : "PARTNER",
+                country: value,
+                company: "TÜMÜ",
+                planType: "TÜMÜ",
+                subgroup: "TÜMÜ",
+              }))}
+              o={["TÜMÜ", ...countryOptions]}
             />
           </Field>
           <Field l="FİRMA ADI">
             <Select
               v={query.company}
-              set={(value) => updateQuery("company", value)}
-              o={query.group === "TÜMÜ" ? ["GRUP ADI SEÇİNİZ"] : ["TÜMÜ", ...groupCompanies]}
-              disabled={query.group === "TÜMÜ"}
+              set={(value) => setQuery((current) => ({ ...current, company: value, planType: "TÜMÜ", subgroup: "TÜMÜ" }))}
+              o={query.group === "TÜMÜ" ? ["GRUP ADI SEÇİNİZ"] : query.group === "PARTNER" && query.country === "TÜMÜ" ? ["ÜLKE SEÇİNİZ"] : ["TÜMÜ", ...groupCompanies]}
+              disabled={query.group === "TÜMÜ" || (query.group === "PARTNER" && query.country === "TÜMÜ")}
             />
           </Field>
           <Field l="PLANLANAN TÜR">
@@ -1762,19 +1911,18 @@ function CashOut({ plans, rows, units, openPay }: { plans: Plan[]; rows: Row[]; 
               v={query.planType}
               set={(value) => setQuery((current) => ({ ...current, planType: value, subgroup: "TÜMÜ" }))}
               o={["TÜMÜ", ...queryPlanTypes]}
+              disabled={query.company === "TÜMÜ"}
             />
           </Field>
           <Field l="PLANLANAN GRUP">
-            <Select v={query.subgroup} set={(value) => updateQuery("subgroup", value)} o={["TÜMÜ", ...querySubgroups]} />
+            <Select v={query.subgroup} set={(value) => updateQuery("subgroup", value)} o={["TÜMÜ", ...querySubgroups]} disabled={query.planType === "TÜMÜ"} />
           </Field>
           <Field l="YIL"><Select v={query.year} set={(value) => updateQuery("year", value)} o={options(plans.map((plan) => plan.year))} /></Field>
           <Field l="AY"><Select v={query.month} set={(value) => updateQuery("month", value)} o={options(plans.map((plan) => plan.month))} /></Field>
-          <Field l="PARA BİRİMİ"><Select v={query.currency} set={(value) => updateQuery("currency", value)} o={options(plans.map((plan) => plan.currency))} /></Field>
-          <Field l="ÖDEME DURUMU"><Select v={query.status} set={(value) => updateQuery("status", value)} o={["TÜMÜ", "ÖDENMEDİ", "KISMİ", "ÖDENDİ"]} /></Field>
-          <Field l="GİRİŞ TARİHİ BAŞLANGIÇ"><TurkishDateInput value={query.entryStartDate} setValue={(value) => updateQuery("entryStartDate", value)} /></Field>
-          <Field l="GİRİŞ TARİHİ BİTİŞ"><TurkishDateInput value={query.entryEndDate} setValue={(value) => updateQuery("entryEndDate", value)} /></Field>
-          <Field l="SON ÖDEME BAŞLANGIÇ"><TurkishDateInput value={query.startDate} setValue={(value) => updateQuery("startDate", value)} /></Field>
-          <Field l="SON ÖDEME BİTİŞ"><TurkishDateInput value={query.endDate} setValue={(value) => updateQuery("endDate", value)} /></Field>
+          <Field l="PARA BİRİMİ"><Select v={query.currency} set={(value) => updateQuery("currency", value)} o={["TÜMÜ", "TRY", "USD", "EUR"]} /></Field>
+          <Field l="ÖDEME DURUMU"><Select v={query.status} set={(value) => updateQuery("status", value)} o={["TÜMÜ", "ÖDENMEDİ", "ÖDENDİ"]} /></Field>
+          <Field l="TARİH BAŞLANGIÇ"><TurkishDateInput value={query.entryStartDate} setValue={(value) => updateQuery("entryStartDate", value)} /></Field>
+          <Field l="TARİH BİTİŞ"><TurkishDateInput value={query.entryEndDate} setValue={(value) => updateQuery("entryEndDate", value)} /></Field>
         </div>
         <div className="cash-out-query-actions">
           <label className="cash-out-advanced-input">
@@ -1786,13 +1934,19 @@ function CashOut({ plans, rows, units, openPay }: { plans: Plan[]; rows: Row[]; 
               aria-label="Gelişmiş arama"
             />
           </label>
-          <button className="cash-out-clear" onClick={() => { setQuery(emptyQuery); setAppliedQuery({ ...emptyQuery }); setAdvancedSearch(""); }}>Filtreleri Temizle</button>
-          <button className="cash-out-search" onClick={() => setAppliedQuery({ ...query })}><Search /> Sorgula</button>
+          <button className="cash-out-clear" onClick={() => { setQuery({ ...emptyQuery }); setAdvancedSearch(""); }}>Filtreleri Temizle</button>
         </div>
       </div>
+      {dueSoonPlans.length ? <div className="cash-out-due-warning" role="alert">
+        <Clock3 />
+        <div>
+          <strong>Yaklaşan ödemeler</strong>
+          <span>Son ödeme tarihine 7 gün veya daha az kalan {dueSoonPlans.length} plan var: {dueSoonPlans.slice(0, 4).map((plan) => plan.company).join(", ")}{dueSoonPlans.length > 4 ? ` ve ${dueSoonPlans.length - 4} kayıt daha` : ""}.</span>
+        </div>
+      </div> : null}
       <div className="cash-out-table-wrap">
         <table className="cash-out-table">
-          <thead><tr>{["İşlem", "Planlanan Grup", "Firma / Partner", "Planlanan Tür", "Grup", "Kasa / Hesap", "Giriş Tarihi", "Son Ödeme Tarihi", "Ödenen Tarih", "Yıl", "Ay", "Planlanan Tutar", "Ödenen", "Kalan", "Durum"].map((label) => <th key={label}>{label}</th>)}</tr></thead>
+          <thead><tr>{["İşlem", "Planlanan Grup", "Firma / Partner", "Planlanan Tür", "Grup", "Kasa / Hesap", "Para Birimi", "Giriş Tarihi", "Son Ödeme Tarihi", "Ödenen Tarih", "Yıl", "Ay", "Planlanan Tutar", "Ödenen", "Kalan", "Durum"].map((label) => <th key={label}>{label}</th>)}</tr></thead>
           <tbody>{currencyVisible.length ? currencyVisible.map((plan) => {
             const remaining = Math.max(0, Math.round((plan.amount - plan.paid) * 100) / 100);
             const paid = planStatus(plan.amount, plan.paid) === "ÖDENDİ";
@@ -1808,14 +1962,14 @@ function CashOut({ plans, rows, units, openPay }: { plans: Plan[]; rows: Row[]; 
                 ?? (isValidIsoDate(plan.due) ? plan.due : undefined)
               : undefined;
             return <tr key={plan.id}>
-              <td><button className="cash-out-pay" disabled={paid || remaining <= 0} title={paid ? "Bu ödeme tamamlandı" : "Ödeme formunu aç"} onClick={() => { if (!paid && remaining > 0) openPay(plan); }}>Ödeme Yap »</button></td>
-              <td>{plan.type}</td><td>{plan.company}</td><td>{plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)}</td><td>{plan.group}</td><td>{plan.account || "—"}</td><td>{formatDate(plan.entryDate ?? plan.invoiceDate)}</td>
+              <td><button className={`cash-out-pay${paid ? " update" : ""}`} title={paid ? "Tamamlanan ödemeyi güncelle" : "Ödeme formunu aç"} onClick={() => openPay(plan, paid)}>{paid ? "Güncelle" : "Ödeme Yap »"}</button></td>
+              <td>{plan.type}</td><td>{plan.company}</td><td>{plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)}</td><td>{plan.group}</td><td>{plan.account || "—"}</td><td>{currencyCode(plan.currency)}</td><td>{formatDate(plan.entryDate ?? plan.invoiceDate)}</td>
               <td>{formatDate(plan.due)}</td><td>{formatDate(lastPayment) || "—"}</td><td>{plan.year}</td><td>{plan.month}</td>
               <td>{fmt(plan.amount, plan.currency)}</td><td>{fmt(plan.paid, plan.currency)}</td><td>{fmt(remaining, plan.currency)}</td>
               <td><span className={paid ? "payment-state paid" : "payment-state pending"}>{planStatus(plan.amount, plan.paid)}</span></td>
             </tr>;
-          }) : <tr><td colSpan={15} className="none">Sorgu kriterlerine uygun ödeme planı bulunamadı.</td></tr>}</tbody>
-          {currencyVisible.length ? <tfoot><tr className="table-total"><td colSpan={11}>TOPLAM</td><td>{totalsByCurrency(currencyVisible, (plan) => plan.amount, (plan) => plan.currency)}</td><td>{totalsByCurrency(currencyVisible, (plan) => plan.paid, (plan) => plan.currency)}</td><td>{totalsByCurrency(currencyVisible, (plan) => Math.max(0, plan.amount - plan.paid), (plan) => plan.currency)}</td><td /></tr></tfoot> : null}
+          }) : <tr><td colSpan={16} className="none">Sorgu kriterlerine uygun ödeme planı bulunamadı.</td></tr>}</tbody>
+          {currencyVisible.length ? <tfoot><tr className="table-total"><td colSpan={12}>TOPLAM</td><td>{totalsByCurrency(currencyVisible, (plan) => plan.amount, (plan) => plan.currency)}</td><td>{totalsByCurrency(currencyVisible, (plan) => plan.paid, (plan) => plan.currency)}</td><td>{totalsByCurrency(currencyVisible, (plan) => Math.max(0, plan.amount - plan.paid), (plan) => plan.currency)}</td><td /></tr></tfoot> : null}
         </table>
       </div>
       <small className="cash-out-count">{currencyVisible.length} ödeme planı gösteriliyor</small>
@@ -1828,7 +1982,7 @@ function CashPage({
   rows,
   setRows,
 }: {
-  type: Exclude<Page, "home" | "planning" | ReportPage>;
+  type: Exclude<Page, "home" | "planning" | "settings-users" | "settings-personnel" | "settings-payroll" | ReportPage>;
   rows: Row[];
   setRows: (r: Row[]) => void;
 }) {
@@ -2610,14 +2764,14 @@ function Planning({
   const [orderFilter, setOrderFilter] = useState("--Seçiniz--");
   const [planTypeFilter, setPlanTypeFilter] = useState("--Seçiniz--");
   const [subgroupFilter, setSubgroupFilter] = useState("--Seçiniz--");
-  const [planDateStart, setPlanDateStart] = useState("");
-  const [planDateEnd, setPlanDateEnd] = useState("");
   const [dueDateStart, setDueDateStart] = useState("");
   const [dueDateEnd, setDueDateEnd] = useState("");
   const [selectedPlans, setSelectedPlans] = useState<number[]>([]);
   const [deleteError, setDeleteError] = useState("");
   const [showPlanArchive, setShowPlanArchive] = useState(false);
-  const companies = planningGroupTypes[plannedGroup] ?? [];
+  const companies = plannedGroup === "PERSONEL"
+    ? Array.from(new Set(units.filter((unit) => unit.group === "PERSONEL").map((unit) => unit.name))).sort((a, b) => a.localeCompare(b, "tr-TR"))
+    : planningGroupTypes[plannedGroup] ?? [];
   const visibleUnits = units.filter(
     (unit) =>
       unit.group === plannedGroup &&
@@ -2635,8 +2789,6 @@ function Planning({
       (subgroupFilter === "--Seçiniz--" || plan.group === subgroupFilter) &&
       (yearFilter === "--Seçiniz--" || plan.year === yearFilter) &&
       (monthFilter === "--Seçiniz--" || plan.month === monthFilter) &&
-      (!planDateStart || plan.invoiceDate >= planDateStart) &&
-      (!planDateEnd || plan.invoiceDate <= planDateEnd) &&
       (!dueDateStart || plan.due >= dueDateStart) &&
       (!dueDateEnd || plan.due <= dueDateEnd) &&
       (currencyFilter === "--Seçiniz--" || currencyCode(plan.currency) === currencyFilter) &&
@@ -2672,11 +2824,7 @@ function Planning({
   };
   return (
     <>
-      <div className="planning-hero"><div><span>Kasa › Firma Ödeme Planlama</span><h1>Firma ve ödeme planları</h1><p>Ödeme birimlerini yönetin, plan oluşturun ve gerçekleşen ödemeleri kolayca izleyin.</p></div><aside>Finansı<br />bugünden planla,<br />yarına güvenle ilerle.</aside></div>
-      <div className="planning-metrics">
-        {[{ label: "Toplam Planlanan Ödeme", icon: <Coins />, values: plans.map((p) => ({ currency: p.currency, amount: p.amount })) }, { label: "Gerçekleşen Ödeme", icon: <Wallet />, values: plans.map((p) => ({ currency: p.currency, amount: p.paid })) }, { label: "Bekleyen Ödeme", icon: <Clock3 />, values: plans.map((p) => ({ currency: p.currency, amount: Math.max(0, p.amount - p.paid) })) }].map((metric) => <article key={metric.label}><span className="metric-icon">{metric.icon}</span><div><small>{metric.label}</small>{Array.from(new Set(metric.values.map((v) => currencyCode(v.currency)))).map((currency) => <strong key={currency}>{fmt(metric.values.filter((v) => currencyCode(v.currency) === currency).reduce((sum, v) => sum + v.amount, 0), currency)}</strong>)}</div></article>)}
-        <article><span className="metric-icon"><Users /></span><div><small>Toplam Firma</small><strong>{companies.length}</strong></div></article>
-      </div>
+      <div className="planning-hero"><div><span>Kasa › Firma Ödeme Planlama</span><h1>Firma ve ödeme planları</h1><p>Ödeme birimlerini yönetin, plan oluşturun ve gerçekleşen ödemeleri kolayca izleyin.</p></div></div>
       <section className="planning-top">
         <div className="section-heading">
           <span>ÖDEME YÖNETİMİ</span>
@@ -2705,7 +2853,10 @@ function Planning({
                 set={(group) => {
                   setPlannedGroup(group);
                   setPlannedType("TÜMÜ");
-                  setFirm(planningGroupTypes[group]?.[0] ?? "");
+                  const nextNames = group === "PERSONEL"
+                    ? units.filter((unit) => unit.group === "PERSONEL").map((unit) => unit.name)
+                    : planningGroupTypes[group] ?? [];
+                  setFirm(nextNames[0] ?? "");
                   setPlanTypeFilter("--Seçiniz--");
                   setSubgroupFilter("--Seçiniz--");
                   setSelectedPlans([]);
@@ -2713,10 +2864,13 @@ function Planning({
                 o={planningGroups}
               />
             </Field>
-            <Field l={plannedGroup === "PARTNER" ? "FİRMA / PARTNER" : "GİDER KALEMİ"}>
+            <Field l={plannedGroup === "PARTNER" ? "FİRMA / PARTNER" : plannedGroup === "PERSONEL" ? "PERSONEL" : "GİDER KALEMİ"}>
               <Select
                 v={plannedType}
-                set={setPlannedType}
+                set={(value) => {
+                  setPlannedType(value);
+                  if (value !== "TÜMÜ") setFirm(value);
+                }}
                 o={["TÜMÜ", ...companies]}
               />
             </Field>
@@ -2727,14 +2881,14 @@ function Planning({
                 setUnitShow(true);
               }}
             >
-              <Plus /> Yeni Firma / Gider Kalemi Ekle
+              <Plus /> Yeni Kayıt
             </button>
             <button
               className="plan-archive-toggle"
               type="button"
               onClick={() => setShowPlanArchive((visible) => !visible)}
             >
-              {showPlanArchive ? "Ödeme Planlarını Gizle" : `Ödeme Planlarını Göster (${plans.length})`}
+              {showPlanArchive ? "Borç Planlarını Gizle" : `Borç Planlarını Göster (${plans.length})`}
             </button>
           </div>
           <div className="unit-list">
@@ -2760,10 +2914,8 @@ function Planning({
                     <th>ŞUBE ADI</th>
                     <th>FİRMA ADI</th>
                     <th>FİYAT</th>
-                    <th>PLAN TARİHİ</th>
                     <th>SON ÖDEME TARİHİ</th>
                     <th>GİRİŞ TARİHİ</th>
-                    <th>TELEFON</th>
                     <th>DURUMU</th>
                   </tr>
                 </thead>
@@ -2807,7 +2959,7 @@ function Planning({
                               setPlanShow(true);
                             }}
                           >
-                            Bu Kayıt İçin Ödeme Planla
+                            Bu Kayıt İçin Borç Planı
                           </button>
                         </td>
                         <td>{unit.group}</td>
@@ -2816,10 +2968,8 @@ function Planning({
                         <td>{unit.branch}</td>
                         <td>{unit.name}</td>
                         <td>{latestPlan ? fmt(latestPlan.amount, latestPlan.currency) : "—"}</td>
-                        <td>{latestPlan ? formatDate(latestPlan.invoiceDate) : "—"}</td>
                         <td>{latestPlan ? formatDate(latestPlan.due) : "—"}</td>
                         <td>{latestPlan ? formatDate(latestPlan.entryDate ?? latestPlan.invoiceDate) : "—"}</td>
-                        <td>{unit.phone || "-"}</td>
                         <td>
                           <span className="active-status">{unit.status}</span>
                         </td>
@@ -2873,7 +3023,7 @@ function Planning({
               setPlanShow(true);
             }}
           >
-            <Plus /> ÖDEME PLANLA
+            <Plus /> BORÇ PLANI
           </button>
           <Field l="PLANLAMA YAPILAN FİRMA">
             <Select v={firm} set={setFirm} o={companies} />
@@ -2882,7 +3032,7 @@ function Planning({
             <Select
               v={planTypeFilter}
               set={(value) => { setPlanTypeFilter(value); setSubgroupFilter("--Seçiniz--"); }}
-              o={["--Seçiniz--", ...(plannedGroup === "PARTNER" ? partnerPlanTypes : companies)]}
+              o={["--Seçiniz--", ...(plannedGroup === "PARTNER" ? partnerPlanTypes : plannedGroup === "PERSONEL" ? planningGroupTypes.PERSONEL : companies)]}
             />
           </Field>
           <Field l="GRUP">
@@ -2908,12 +3058,6 @@ function Planning({
               o={["--Seçiniz--", "OCAK", "ŞUBAT", "MART", "NİSAN", "MAYIS", "HAZİRAN", "TEMMUZ", "AĞUSTOS", "EYLÜL", "EKİM", "KASIM", "ARALIK"]}
             />
           </Field>
-          <Field l="PLAN TARİHİ BAŞLANGIÇ">
-            <TurkishDateInput value={planDateStart} setValue={setPlanDateStart} />
-          </Field>
-          <Field l="PLAN TARİHİ BİTİŞ">
-            <TurkishDateInput value={planDateEnd} setValue={setPlanDateEnd} />
-          </Field>
           <Field l="SON ÖDEME BAŞLANGIÇ">
             <TurkishDateInput value={dueDateStart} setValue={setDueDateStart} />
           </Field>
@@ -2930,11 +3074,11 @@ function Planning({
               o={["--Seçiniz--", "TRY", "USD", "EUR"]}
             />
           </Field>
-          <Field l="SİPARİŞ DURUMU">
+          <Field l="SİPARİŞ / PLAN DURUMU">
             <Select
               v={orderFilter}
               set={setOrderFilter}
-              o={["--Seçiniz--", "VERİLDİ", "VERİLMEDİ", "BEKLİYOR"]}
+              o={["--Seçiniz--", "VERİLDİ", "VERİLMEDİ"]}
             />
           </Field>
         </div>
@@ -2975,9 +3119,8 @@ function Planning({
                 <th>BİRİM TUTAR</th>
                 <th>ADET</th>
                 <th>KASA / HESAP</th>
-                <th>FATURA TARİHİ</th>
                 <th>GİRİŞ TARİHİ</th>
-                <th>FATURA ÖD. TARİHİ</th>
+                <th>SON ÖDEME TARİHİ</th>
                 <th>YILLAR</th>
                 <th>FATURA AY</th>
                 <th>AYLIK TUTAR</th>
@@ -3042,7 +3185,6 @@ function Planning({
                   <td>{p.type === "PARTNER" ? fmt(p.unitPrice ?? p.amount / Math.max(1, p.quantity ?? 1), p.currency) : "—"}</td>
                   <td>{p.type === "PARTNER" ? p.quantity ?? 1 : "—"}</td>
                   <td>{p.account || "—"}</td>
-                  <td>{formatDate(p.invoiceDate)}</td>
                   <td>{formatDate(p.entryDate ?? p.invoiceDate)}</td>
                   <td>{formatDate(p.due)}</td>
                   <td>{p.year}</td>
@@ -3068,7 +3210,7 @@ function Planning({
             {filtered.length ? (
               <tfoot>
                 <tr className="table-total">
-                  <td colSpan={14}>TOPLAM</td>
+                  <td colSpan={13}>TOPLAM</td>
                   <td>{totalsByCurrency(filtered, (plan) => plan.amount, (plan) => plan.currency)}</td>
                   <td>{totalsByCurrency(filtered, (plan) => plan.paid, (plan) => plan.currency)}</td>
                   <td>{totalsByCurrency(filtered, (plan) => Math.max(0, plan.amount - plan.paid), (plan) => plan.currency)}</td>
@@ -3096,6 +3238,7 @@ function Planning({
       {unitShow && (
         <PaymentUnitModal
           defaultGroup={plannedGroup}
+          defaultName={plannedType !== "TÜMÜ" ? plannedType : firm}
           defaultScope="Kampüs"
           initial={editingUnit ?? undefined}
           initialPlan={editingUnit
@@ -3103,6 +3246,8 @@ function Planning({
                 .filter((plan) => plan.company === editingUnit.name && plan.type === editingUnit.group)
                 .sort((a, b) => (b.entryDate ?? b.invoiceDate).localeCompare(a.entryDate ?? a.invoiceDate))[0]
             : undefined}
+          units={units}
+          plans={plans}
           close={() => {
             setUnitShow(false);
             setEditingUnit(null);
@@ -3116,25 +3261,26 @@ function Planning({
                     : item,
                 ),
               );
-            } else {
+            } else if (unit.group !== "PERSONEL" || !units.some((item) => item.group === "PERSONEL" && item.name === unit.name)) {
               setUnits([{ ...unit, id: createNumericId() }, ...units]);
             }
             if (plan) {
-              if (planId) {
-                setPlans(plans.map((item) => item.id === planId
-                  ? {
-                      ...item,
-                      ...plan,
-                      paid: Math.min(item.paid, plan.amount),
-                      payment: planStatus(plan.amount, Math.min(item.paid, plan.amount)),
-                    }
-                  : item));
-              } else {
-                setPlans([
-                  { id: createNumericId(), paid: 0, payment: "ÖDENMEDİ", ...plan },
-                  ...plans,
-                ]);
-              }
+              const planEntries = Array.isArray(plan) ? plan : [plan];
+              const nextPlans = [...plans];
+              planEntries.forEach((entry, index) => {
+                const existingIndex = nextPlans.findIndex((item) =>
+                  (index === 0 && planId ? item.id === planId : false)
+                  || (item.company === entry.company && item.type === entry.type && item.planType === entry.planType && item.year === entry.year && item.month === entry.month),
+                );
+                if (existingIndex >= 0) {
+                  const existing = nextPlans[existingIndex];
+                  const paid = Math.min(existing.paid, entry.amount);
+                  nextPlans[existingIndex] = { ...existing, ...entry, paid, payment: planStatus(entry.amount, paid) };
+                } else {
+                  nextPlans.unshift({ id: createNumericId(), paid: 0, payment: "ÖDENMEDİ", ...entry });
+                }
+              });
+              setPlans(nextPlans);
             }
             setFirm(unit.name);
             setPlannedGroup(unit.group);
@@ -3151,39 +3297,61 @@ function PaymentUnitModal({
   close,
   save,
   defaultGroup,
+  defaultName,
   defaultScope,
   initial,
   initialPlan,
+  units,
+  plans,
 }: {
   close: () => void;
-  save: (unit: Omit<PaymentUnit, "id">, plan?: PlanInput, planId?: number) => void;
+  save: (unit: Omit<PaymentUnit, "id">, plan?: PlanInput | PlanInput[], planId?: number) => void;
   defaultGroup: string;
+  defaultName: string;
   defaultScope: PaymentUnit["scope"];
   initial?: PaymentUnit;
   initialPlan?: Plan;
+  units: PaymentUnit[];
+  plans: Plan[];
 }) {
+  const defaultPartner = partnerCatalog.find((partner) => partner.name === defaultName);
+  const defaultPersonnelYear = initialPlan?.year ?? String(new Date().getFullYear());
+  const defaultPersonnelMonth = initialPlan?.month ?? months[new Date().getMonth()];
+  const defaultPersonnelType = initialPlan?.planType ?? planningGroupTypes.PERSONEL[0];
+  const defaultPersonnelMonthIndex = months.indexOf(defaultPersonnelMonth);
+  const defaultPersonnelDue = defaultPersonnelMonthIndex >= 0
+    ? new Date(Number(defaultPersonnelYear), defaultPersonnelMonthIndex + 1, 0).toLocaleDateString("sv-SE")
+    : today;
+  const defaultPersonnelPlan = defaultGroup === "PERSONEL" ? plans.find((plan) =>
+    plan.type === "PERSONEL" && plan.company === defaultName && plan.planType === defaultPersonnelType && plan.year === defaultPersonnelYear && plan.month === defaultPersonnelMonth,
+  ) : undefined;
+  const startingPlan = initialPlan ?? defaultPersonnelPlan;
+  const defaultPersonnelUnit = units.find((unit) => unit.group === "PERSONEL" && unit.name === defaultName);
   const [form, setForm] = useState<Omit<PaymentUnit, "id">>({
     group: initial?.group ?? defaultGroup,
     scope: "Proje",
-    name: initial?.name ?? "--Seçiniz--",
+    name: initial?.name ?? defaultName ?? "--Seçiniz--",
     branch: initial?.branch ?? branch,
-    country: initial?.country ?? "--Seçiniz--",
-    region: initial?.region ?? "--Seçiniz--",
+    country: initial?.country ?? defaultPartner?.country ?? (defaultGroup === "PARTNER" ? "--Seçiniz--" : ""),
+    region: initial?.region ?? defaultPartner?.region ?? (defaultGroup === "PARTNER" ? "--Seçiniz--" : ""),
     phone: initial?.phone ?? "",
     status: initial?.status ?? "AKTİF",
   });
   const [planForm, setPlanForm] = useState({
-    amount: initialPlan ? String(initialPlan.unitPrice ?? initialPlan.amount / Math.max(1, initialPlan.quantity ?? 1)) : "",
-    quantity: initialPlan?.quantity ?? 1,
-    planType: initialPlan?.planType ?? (form.group === "PARTNER" ? partnerPlanTypes[0] : ""),
-    group: initialPlan?.group ?? (form.group === "PARTNER" ? partnerPlanTypeGroups[partnerPlanTypes[0]][0] : ""),
-    currency: initialPlan?.currency ?? "TRY",
-    invoiceDate: initialPlan?.invoiceDate ?? today,
-    entryDate: initialPlan?.entryDate ?? initialPlan?.invoiceDate ?? today,
-    due: initialPlan?.due ?? today,
-    order: initialPlan?.order ?? "BEKLİYOR",
-    description: initialPlan?.description ?? "",
-    account: initialPlan?.account ?? accounts.find((item) => item.currency === (initialPlan?.currency ?? "TRY"))?.name ?? "",
+    amount: startingPlan ? String(startingPlan.unitPrice ?? startingPlan.amount / Math.max(1, startingPlan.quantity ?? 1)) : defaultGroup === "PERSONEL" && defaultPersonnelUnit?.monthlySalary ? String(defaultPersonnelUnit.monthlySalary) : "",
+    quantity: startingPlan?.quantity ?? 1,
+    planType: startingPlan?.planType ?? (form.group === "PARTNER" ? partnerPlanTypes[0] : form.group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : ""),
+    group: startingPlan?.group ?? (form.group === "PARTNER" ? partnerPlanTypeGroups[partnerPlanTypes[0]][0] : form.group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : ""),
+    currency: form.group === "PERSONEL" ? "TRY" : startingPlan?.currency ?? "TRY",
+    invoiceDate: startingPlan?.invoiceDate ?? today,
+    entryDate: startingPlan?.entryDate ?? startingPlan?.invoiceDate ?? today,
+    due: startingPlan?.due ?? (defaultGroup === "PERSONEL" ? defaultPersonnelDue : today),
+    order: startingPlan?.order === "VERİLDİ" ? "VERİLDİ" : "VERİLMEDİ",
+    description: startingPlan?.description ?? "",
+    account: startingPlan?.account ?? "",
+    year: startingPlan?.year ?? String(new Date().getFullYear()),
+    month: startingPlan?.month ?? months[new Date().getMonth()],
+    durationMonths: 1,
   });
   const [error, setError] = useState("");
   const hasCountrySelection = outgoingCountries.includes(form.country);
@@ -3193,9 +3361,47 @@ function PaymentUnitModal({
   const countryRegions = Array.from(
     new Set(countryPartners.map((partner) => partner.region)),
   );
+  const personnelOptions = Array.from(new Set(units
+    .filter((unit) => unit.group === "PERSONEL" && (unit.status === "AKTİF" || unit.name === initial?.name))
+    .map((unit) => unit.name)))
+    .sort((a, b) => a.localeCompare(b, "tr-TR"));
+  const personnelYears = Array.from(new Set([
+    String(new Date().getFullYear() - 1),
+    String(new Date().getFullYear()),
+    String(new Date().getFullYear() + 1),
+    ...plans.filter((plan) => plan.type === "PERSONEL").map((plan) => plan.year),
+  ])).sort();
+  const findPersonnelPlan = (name: string, planType: string, year: string, month: string) => plans.find((plan) =>
+    plan.type === "PERSONEL" && plan.company === name && plan.planType === planType && plan.year === year && plan.month === month,
+  );
+  const monthEnd = (year: string, month: string) => {
+    const index = months.indexOf(month);
+    if (index < 0) return today;
+    return new Date(Number(year), index + 1, 0).toLocaleDateString("sv-SE");
+  };
+  const loadPersonnelPeriod = (name: string, planType: string, year: string, month: string) => {
+    const existing = findPersonnelPlan(name, planType, year, month);
+    const person = units.find((unit) => unit.group === "PERSONEL" && unit.name === name);
+    setPlanForm((current) => ({
+      ...current,
+      planType,
+      group: planType,
+      year,
+      month,
+      durationMonths: 1,
+      amount: existing ? String(existing.unitPrice ?? existing.amount) : planType === "MAAŞ" && person?.monthlySalary ? String(person.monthlySalary) : "",
+      due: existing?.due ?? monthEnd(year, month),
+      description: existing?.description ?? `${month} ${year} ${planType.toLocaleLowerCase("tr-TR")} planı`,
+      account: existing?.account ?? "",
+      currency: "TRY",
+    }));
+  };
+  const selectedPersonnelPlan = form.group === "PERSONEL"
+    ? findPersonnelPlan(form.name, planForm.planType, planForm.year, planForm.month)
+    : undefined;
   const submit = () => {
-    if (!(planningGroupTypes[form.group] ?? []).includes(form.name)) {
-      setError("Planlanan türü seçiniz.");
+    if (!form.name.trim() || form.name === "--Seçiniz--" || (form.group !== "PERSONEL" && !(planningGroupTypes[form.group] ?? []).includes(form.name))) {
+      setError(form.group === "PERSONEL" ? "Mevcut personellerden birini seçiniz." : "Planlanan türü seçiniz.");
       return;
     }
     const unitPrice = Number(planForm.amount);
@@ -3209,51 +3415,63 @@ function PaymentUnitModal({
       setError("Bağış adedi en az 1 olmalıdır.");
       return;
     }
-    if (!planForm.account) {
-      setError("Ödeme yapılacak kasa veya hesabı seçiniz.");
-      return;
-    }
     if (form.group === "PARTNER" && (!partnerPlanTypes.includes(planForm.planType) || !(partnerPlanTypeGroups[planForm.planType] ?? []).includes(planForm.group))) {
       setError("Planlanan türü ve bu türe ait grubu seçiniz.");
       return;
     }
-    if (!planForm.invoiceDate || !planForm.entryDate || !planForm.due) {
-      setError("Plan, giriş ve son ödeme tarihlerini seçiniz.");
+    if (!planForm.due) {
+      setError("Ödeme tarihini seçiniz.");
       return;
     }
-    if (planForm.due < planForm.invoiceDate || planForm.due < planForm.entryDate) {
-      setError("Son ödeme tarihi, plan ve giriş tarihinden önce olamaz.");
+    if (form.group === "PERSONEL" && (!Number.isInteger(Number(planForm.durationMonths)) || Number(planForm.durationMonths) < 1 || Number(planForm.durationMonths) > 60)) {
+      setError("Kaç ay alanına 1 ile 60 arasında tam sayı giriniz.");
       return;
     }
     const date = new Date(`${planForm.due}T00:00:00`);
-    const months = ["OCAK", "ŞUBAT", "MART", "NİSAN", "MAYIS", "HAZİRAN", "TEMMUZ", "AĞUSTOS", "EYLÜL", "EKİM", "KASIM", "ARALIK"];
-    save(
-      { ...form, scope: "Proje" },
-      {
-        company: form.name,
-        type: form.group,
-        planType: form.group === "PARTNER" ? planForm.planType : form.name,
-        group: form.group === "PARTNER" ? planForm.group : form.name,
-        invoiceDate: planForm.invoiceDate,
-        entryDate: planForm.entryDate,
-        due: planForm.due,
-        year: String(date.getFullYear()),
-        month: months[date.getMonth()],
-        amount,
-        unitPrice,
-        quantity,
-        currency: planForm.currency,
-        order: form.group === "PARTNER" ? planForm.order : "",
-        installments: 1,
-        description: planForm.description,
-        donationGap: 0,
-        account: planForm.account,
-      },
-      initialPlan?.id,
-    );
+    const sourcePlan = form.group === "PERSONEL" ? selectedPersonnelPlan : initialPlan;
+    const basePlan: PlanInput = {
+      company: form.name,
+      type: form.group,
+      planType: form.group === "PARTNER" ? planForm.planType : form.group === "PERSONEL" ? planForm.planType : form.name,
+      group: form.group === "PARTNER" ? planForm.group : form.group === "PERSONEL" ? planForm.planType : form.name,
+      invoiceDate: sourcePlan?.invoiceDate ?? today,
+      entryDate: sourcePlan?.entryDate ?? today,
+      due: planForm.due,
+      year: form.group === "PERSONEL" ? planForm.year : String(date.getFullYear()),
+      month: form.group === "PERSONEL" ? planForm.month : months[date.getMonth()],
+      amount,
+      unitPrice,
+      quantity,
+      currency: form.group === "PERSONEL" ? "TRY" : planForm.currency,
+      order: form.group === "PARTNER" ? planForm.order : "",
+      installments: form.group === "PERSONEL" ? Number(planForm.durationMonths) : 1,
+      description: planForm.description,
+      donationGap: 0,
+      account: sourcePlan?.account ?? "",
+    };
+    const personnelPlans: PlanInput[] = form.group === "PERSONEL"
+      ? Array.from({ length: Number(planForm.durationMonths) }, (_, offset) => {
+          const startMonth = months.indexOf(planForm.month);
+          const period = new Date(Number(planForm.year), startMonth + offset, 1);
+          const year = String(period.getFullYear());
+          const month = months[period.getMonth()];
+          const existing = findPersonnelPlan(form.name, planForm.planType, year, month);
+          return {
+            ...basePlan,
+            invoiceDate: existing?.invoiceDate ?? today,
+            entryDate: existing?.entryDate ?? today,
+            due: offset === 0 ? planForm.due : existing?.due ?? monthEnd(year, month),
+            year,
+            month,
+            description: offset === 0 && planForm.description ? planForm.description : existing?.description ?? `${month} ${year} ${planForm.planType.toLocaleLowerCase("tr-TR")} planı`,
+            account: existing?.account ?? "",
+          };
+        })
+      : [basePlan];
+    save({ ...form, scope: "Proje" }, personnelPlans, sourcePlan?.id);
   };
   return (
-    <Modal title={initial ? "ÖDEME PLANI VE BİRİM GÜNCELLEME FORMU" : "ÖDEME PLANLAMA VE KAYIT FORMU"} close={close}>
+    <Modal title={initial ? "KAYIT GÜNCELLEME FORMU" : "YENİ KAYIT"} close={close}>
       <div className="company-modal-grid">
         <Field l="ŞUBE (KAMPÜS)">
           <Select v={branch} set={() => {}} o={[branch]} />
@@ -3261,13 +3479,21 @@ function PaymentUnitModal({
         <Field l="PLANLANAN GRUP">
           <Select
             v={form.group}
-            set={(group) => setForm({
-              ...form,
-              group,
-              name: planningGroupTypes[group]?.[0] ?? "",
-              country: group === "PARTNER" ? "--Seçiniz--" : "",
-              region: group === "PARTNER" ? "--Seçiniz--" : "",
-            })}
+            set={(group) => {
+              setForm({
+                ...form,
+                group,
+                name: group === "PERSONEL" ? "--Seçiniz--" : planningGroupTypes[group]?.[0] ?? "",
+                country: group === "PARTNER" ? "--Seçiniz--" : "",
+                region: group === "PARTNER" ? "--Seçiniz--" : "",
+              });
+              setPlanForm({
+                ...planForm,
+                planType: group === "PARTNER" ? partnerPlanTypes[0] : group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : "",
+                group: group === "PARTNER" ? partnerPlanTypeGroups[partnerPlanTypes[0]][0] : group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : "",
+                currency: group === "PERSONEL" ? "TRY" : planForm.currency,
+              });
+            }}
             o={planningGroups}
           />
         </Field>
@@ -3303,8 +3529,15 @@ function PaymentUnitModal({
             o={["--Seçiniz--", ...countryRegions]}
           />
         </Field> : null}
-        <Field l={form.group === "PARTNER" ? "FİRMA - (PARTNER) ADI" : "PLANLANAN TÜR"}>
-          <Select
+        <Field l={form.group === "PARTNER" ? "FİRMA - (PARTNER) ADI" : form.group === "PERSONEL" ? "PERSONEL ADI" : "PLANLANAN TÜR"}>
+          {form.group === "PERSONEL" ? <Select
+            v={form.name || "--Seçiniz--"}
+            set={(name) => {
+              setForm({ ...form, name });
+              if (name !== "--Seçiniz--") loadPersonnelPeriod(name, planForm.planType, planForm.year, planForm.month);
+            }}
+            o={["--Seçiniz--", ...personnelOptions]}
+          /> : <Select
             v={form.name}
             set={(name) => {
               const partner = countryPartners.find((item) => item.name === name);
@@ -3319,18 +3552,8 @@ function PaymentUnitModal({
             o={form.group === "PARTNER"
               ? ["--Seçiniz--", ...countryPartners.map((partner) => partner.name)]
               : planningGroupTypes[form.group] ?? []}
-          />
+          />}
         </Field>
-        {form.group === "PARTNER" ? <Field l="FİRMA TELEFON (İSTEĞE BAĞLI)">
-          <input
-            type="tel"
-            value={form.phone}
-            onChange={(event) =>
-              setForm({ ...form, phone: event.target.value })
-            }
-            placeholder="+90 5__ ___ __ __"
-          />
-        </Field> : null}
         {form.group === "PARTNER" ? <Field l="PLANLANAN TÜR">
           <Select
             v={planForm.planType}
@@ -3343,6 +3566,37 @@ function PaymentUnitModal({
             v={planForm.group}
             set={(group) => setPlanForm({ ...planForm, group })}
             o={partnerPlanTypeGroups[planForm.planType] ?? []}
+          />
+        </Field> : null}
+        {form.group === "PERSONEL" ? <Field l="PLANLANAN TÜR">
+          <Select
+            v={planForm.planType}
+            set={(planType) => loadPersonnelPeriod(form.name, planType, planForm.year, planForm.month)}
+            o={planningGroupTypes.PERSONEL}
+          />
+        </Field> : null}
+        {form.group === "PERSONEL" ? <Field l="YIL">
+          <Select
+            v={planForm.year}
+            set={(year) => loadPersonnelPeriod(form.name, planForm.planType, year, planForm.month)}
+            o={personnelYears}
+          />
+        </Field> : null}
+        {form.group === "PERSONEL" ? <Field l="AY">
+          <Select
+            v={planForm.month}
+            set={(month) => loadPersonnelPeriod(form.name, planForm.planType, planForm.year, month)}
+            o={months}
+          />
+        </Field> : null}
+        {form.group === "PERSONEL" ? <Field l="KAÇ AY">
+          <input
+            type="number"
+            min={1}
+            max={60}
+            step={1}
+            value={planForm.durationMonths}
+            onChange={(event) => setPlanForm({ ...planForm, durationMonths: Math.max(1, Math.min(60, Math.trunc(Number(event.target.value) || 1))) })}
           />
         </Field> : null}
         <>
@@ -3370,35 +3624,12 @@ function PaymentUnitModal({
           </Field> : null}
           <Field l="PARA BİRİMİ">
             <Select
-              v={planForm.currency}
-              set={(currency) => setPlanForm({
-                ...planForm,
-                currency,
-                account: accounts.find((item) => item.currency === currency)?.name ?? "",
-              })}
-              o={["TRY", "USD", "EUR"]}
+              v={form.group === "PERSONEL" ? "TRY" : planForm.currency}
+              set={(currency) => setPlanForm({ ...planForm, currency })}
+              o={form.group === "PERSONEL" ? ["TRY"] : ["TRY", "USD", "EUR"]}
             />
           </Field>
-          <Field l="ÖDEME YAPILACAK KASA / HESAP">
-            <Select
-              v={planForm.account}
-              set={(account) => setPlanForm({ ...planForm, account })}
-              o={accounts.filter((item) => item.currency === planForm.currency).map((item) => item.name)}
-            />
-          </Field>
-          <Field l="PLAN / FATURA TARİHİ">
-            <TurkishDateInput
-              value={planForm.invoiceDate}
-              setValue={(invoiceDate) => setPlanForm({ ...planForm, invoiceDate })}
-            />
-          </Field>
-          <Field l="GİRİŞ TARİHİ">
-            <TurkishDateInput
-              value={planForm.entryDate}
-              setValue={(entryDate) => setPlanForm({ ...planForm, entryDate })}
-            />
-          </Field>
-          <Field l="SON ÖDEME TARİHİ">
+          <Field l="ÖDEME TARİHİ">
             <TurkishDateInput
               value={planForm.due}
               setValue={(due) => setPlanForm({ ...planForm, due })}
@@ -3408,7 +3639,7 @@ function PaymentUnitModal({
             <Select
               v={planForm.order}
               set={(order) => setPlanForm({ ...planForm, order })}
-              o={["BEKLİYOR", "VERİLMEDİ", "VERİLDİ"]}
+              o={["VERİLMEDİ", "VERİLDİ"]}
             />
           </Field> : null}
           <Field l="AÇIKLAMA">
@@ -3420,6 +3651,12 @@ function PaymentUnitModal({
           </Field>
         </>
       </div>
+      {form.group === "PERSONEL" && selectedPersonnelPlan ? <div className="settings-message" role="status">
+        {planForm.month} {planForm.year} dönemine ait mevcut {planForm.planType.toLocaleLowerCase("tr-TR")} planı yüklendi. Tutar, tarih veya açıklamayı değiştirip güncelleyebilirsiniz.
+      </div> : null}
+      {form.group === "PERSONEL" && planForm.durationMonths > 1 ? <div className="settings-message" role="status">
+        {planForm.month} {planForm.year} döneminden başlayarak {planForm.durationMonths} aylık plan oluşturulacak; mevcut aylar varsa güncellenecek.
+      </div> : null}
       {form.group === "PARTNER" ? <fieldset className="company-status">
         <legend>AKTİF DURUMU</legend>
         <label>
@@ -3443,7 +3680,7 @@ function PaymentUnitModal({
       </fieldset> : null}
       {error ? <div className="company-error">{error}</div> : null}
       <button className="add company-save" onClick={submit}>
-        {initial ? "Planı ve Birimi Güncelle" : "Planı Kaydet"}
+        {initial || selectedPersonnelPlan ? "Kaydı Güncelle" : "Kaydı ve Borç Planını Kaydet"}
       </button>
     </Modal>
   );
@@ -3470,7 +3707,7 @@ function PlanModal({
       : partnerNames.includes(initial?.company ?? "")
         ? "PARTNER"
         : defaultPaymentGroup;
-  const availableTypes = planningGroupTypes[initialPlanningGroup] ?? companies;
+  const availableTypes = initialPlanningGroup === "PERSONEL" ? companies : planningGroupTypes[initialPlanningGroup] ?? companies;
   const [f, setF] = useState({
     company: availableTypes.includes(initial?.company ?? "")
       ? initial!.company
@@ -3478,8 +3715,8 @@ function PlanModal({
         ? defaultCompany
         : availableTypes[0] ?? "",
     type: initialPlanningGroup,
-    planType: initial?.planType ?? (initialPlanningGroup === "PARTNER" ? inferPartnerPlanType(initial?.group ?? "") : initial?.company ?? availableTypes[0] ?? ""),
-    group: initial?.group ?? "GENEL",
+    planType: initial?.planType ?? (initialPlanningGroup === "PARTNER" ? inferPartnerPlanType(initial?.group ?? "") : initialPlanningGroup === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : initial?.company ?? availableTypes[0] ?? ""),
+    group: initial?.group ?? (initialPlanningGroup === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : "GENEL"),
     invoiceDate: initial?.invoiceDate ?? today,
     entryDate: initial?.entryDate ?? initial?.invoiceDate ?? today,
     due: initial?.due ?? today,
@@ -3487,12 +3724,12 @@ function PlanModal({
     month: initial?.month ?? "EYLÜL",
     amount: initial ? String(initial.unitPrice ?? initial.amount / Math.max(1, initial.quantity ?? 1)) : "",
     quantity: initial?.quantity ?? 1,
-    currency: initial?.currency ?? "USD",
-    order: initial?.order ?? "BEKLİYOR",
+    currency: initialPlanningGroup === "PERSONEL" ? "TRY" : initial?.currency ?? "USD",
+    order: initial?.order === "VERİLDİ" ? "VERİLDİ" : "VERİLMEDİ",
     installments: initial?.installments ?? 1,
     description: initial?.description ?? "",
     donationGap: initial?.donationGap ? String(initial.donationGap) : "",
-    account: initial?.account ?? accounts.find((item) => item.currency === (initial?.currency ?? "USD"))?.name ?? "",
+    account: initial?.account ?? "",
   });
   const [error, setError] = useState("");
   const submitPlan = () => {
@@ -3507,20 +3744,12 @@ function PlanModal({
       setError("Bağış adedi en az 1 olmalıdır.");
       return;
     }
-    if (!f.account) {
-      setError("Ödeme yapılacak kasa veya hesabı seçiniz.");
-      return;
-    }
     if (f.type === "PARTNER" && (!partnerPlanTypes.includes(f.planType) || !(partnerPlanTypeGroups[f.planType] ?? []).includes(f.group))) {
       setError("Planlanan türü ve bu türe ait grubu seçiniz.");
       return;
     }
-    if (!f.invoiceDate || !f.entryDate || !f.due) {
-      setError("Plan, giriş ve son ödeme tarihlerini seçiniz.");
-      return;
-    }
-    if (f.due < f.invoiceDate || f.due < f.entryDate) {
-      setError("Son ödeme tarihi, plan ve giriş tarihinden önce olamaz.");
+    if (!f.due) {
+      setError("Ödeme tarihini seçiniz.");
       return;
     }
     setError("");
@@ -3529,12 +3758,14 @@ function PlanModal({
       amount,
       unitPrice,
       quantity,
+      currency: f.type === "PERSONEL" ? "TRY" : f.currency,
+      group: f.type === "PERSONEL" ? f.planType : f.group,
       donationGap: Number(f.donationGap) || 0,
       order: f.type === "PARTNER" ? f.order : "",
     });
   };
   return (
-    <Modal title="ÖDEME PLANLAMA EKRANI" close={close}>
+    <Modal title="BORÇ PLANI" close={close}>
       <div className="modal-grid">
         <Field l="PLANLANAN GRUP">
           <Select
@@ -3543,9 +3774,10 @@ function PlanModal({
               setF({
                 ...f,
                 type: group,
-                company: planningGroupTypes[group]?.[0] ?? "",
-                planType: group === "PARTNER" ? partnerPlanTypes[0] : planningGroupTypes[group]?.[0] ?? "",
-                group: group === "PARTNER" ? partnerPlanTypeGroups[partnerPlanTypes[0]][0] : planningGroupTypes[group]?.[0] ?? "GENEL",
+                company: group === "PERSONEL" ? companies[0] ?? "" : planningGroupTypes[group]?.[0] ?? "",
+                planType: group === "PARTNER" ? partnerPlanTypes[0] : group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : planningGroupTypes[group]?.[0] ?? "",
+                group: group === "PARTNER" ? partnerPlanTypeGroups[partnerPlanTypes[0]][0] : group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : planningGroupTypes[group]?.[0] ?? "GENEL",
+                currency: group === "PERSONEL" ? "TRY" : f.currency,
               })
             }
             o={planningGroups}
@@ -3565,20 +3797,21 @@ function PlanModal({
             o={partnerPlanTypeGroups[f.planType] ?? []}
           />
         </Field> : null}
-        <Field l={f.type === "PARTNER" ? "PARTNER FİRMA" : "PLANLANAN TÜR"}>
+        {f.type === "PERSONEL" ? <Field l="PLANLANAN TÜR">
+          <Select
+            v={f.planType}
+            set={(planType) => setF({ ...f, planType, group: planType, currency: "TRY" })}
+            o={planningGroupTypes.PERSONEL}
+          />
+        </Field> : null}
+        <Field l={f.type === "PARTNER" ? "PARTNER FİRMA" : f.type === "PERSONEL" ? "PERSONEL ADI" : "PLANLANAN TÜR"}>
           <Select
             v={f.company}
-            set={(v) => setF({ ...f, company: v, group: f.type === "PARTNER" ? f.group : v })}
-            o={planningGroupTypes[f.type] ?? []}
+            set={(v) => setF({ ...f, company: v, group: f.type === "PARTNER" ? f.group : f.type === "PERSONEL" ? f.planType : v })}
+            o={f.type === "PERSONEL" ? companies : planningGroupTypes[f.type] ?? []}
           />
         </Field>
-        <Field l="FATURA TARİHİ">
-          <TurkishDateInput value={f.invoiceDate} setValue={(value) => setF({ ...f, invoiceDate: value })} />
-        </Field>
-        <Field l="GİRİŞ TARİHİ">
-          <TurkishDateInput value={f.entryDate} setValue={(value) => setF({ ...f, entryDate: value })} />
-        </Field>
-        <Field l="FAT. ÖDEME TAR.">
+        <Field l="ÖDEME TARİHİ">
           <TurkishDateInput value={f.due} setValue={(value) => setF({ ...f, due: value })} />
         </Field>
         <Field l="BAĞIŞ AÇIĞI">
@@ -3653,27 +3886,16 @@ function PlanModal({
         </Field> : null}
         <Field l="PARA BİRİMİ">
           <Select
-            v={f.currency}
-            set={(v) => setF({
-              ...f,
-              currency: v,
-              account: accounts.find((item) => item.currency === v)?.name ?? "",
-            })}
-            o={["TRY", "USD", "EUR"]}
-          />
-        </Field>
-        <Field l="ÖDEME YAPILACAK KASA / HESAP">
-          <Select
-            v={f.account}
-            set={(account) => setF({ ...f, account })}
-            o={accounts.filter((item) => item.currency === f.currency).map((item) => item.name)}
+            v={f.type === "PERSONEL" ? "TRY" : f.currency}
+            set={(v) => setF({ ...f, currency: v })}
+            o={f.type === "PERSONEL" ? ["TRY"] : ["TRY", "USD", "EUR"]}
           />
         </Field>
         {f.type === "PARTNER" ? <Field l="SİPARİŞ DURUMU">
           <Select
             v={f.order}
             set={(order) => setF({ ...f, order })}
-            o={["BEKLİYOR", "VERİLDİ", "VERİLMEDİ"]}
+            o={["VERİLMEDİ", "VERİLDİ"]}
           />
         </Field> : null}
         <Field l="AÇIKLAMA">
@@ -3696,38 +3918,54 @@ function PlanModal({
 }
 function Payment({
   plan,
+  correction,
   transactions,
   rows,
+  units,
+  currentUser,
   close,
   pay,
 }: {
   plan: Plan;
+  correction: boolean;
   transactions: Row[];
   rows: Row[];
+  units: PaymentUnit[];
+  currentUser: string;
   close: () => void;
   pay: (n: number, a: string, note: string) => void;
 }) {
   const remaining = Math.max(0, plan.amount - plan.paid);
-  const [amount, setAmount] = useState(remaining),
-    [account, setAccount] = useState(plan.account ?? "--Seçiniz--"),
+  const maximumAmount = correction ? plan.amount : remaining;
+  const [amount, setAmount] = useState(correction ? plan.paid : remaining),
+    [account, setAccount] = useState(accounts.some((item) => item.name === plan.account && item.currency === currencyCode(plan.currency)) ? plan.account ?? "--Seçiniz--" : "--Seçiniz--"),
     [note, setNote] = useState(""),
     [error, setError] = useState(""),
     [showBalanceWarning, setShowBalanceWarning] = useState(false);
+  const planCurrency = currencyCode(plan.currency);
   const accountOptions = accounts
-    .filter((item) => item.currency === plan.currency)
+    .filter((item) => item.currency === planCurrency)
     .map((item) => item.name);
+  const selectedAccount = accounts.find((item) => item.name === account && item.currency === planCurrency);
   const currentBalance = account === "--Seçiniz--"
     ? 0
-    : getAccountBalance(rows, account, currencyCode(plan.currency));
-  const projectedBalance = currentBalance - amount;
+    : getAccountBalance(rows, account, planCurrency);
+  const existingOnSelectedAccount = correction
+    ? transactions.filter((transaction) => transaction.account === account).reduce((sum, transaction) => sum + transaction.amount, 0)
+    : 0;
+  const projectedBalance = currentBalance + existingOnSelectedAccount - amount;
+  const paymentUnit = units.find((unit) => unit.name === plan.company && unit.group === plan.type);
+  const partner = partnerCatalog.find((item) => item.name === plan.company);
+  const outgoingCountry = paymentUnit?.country || partner?.country || "—";
+  const outgoingRegion = paymentUnit?.region || partner?.region || "—";
   const submitPayment = () => {
     if (account === "--Seçiniz--") {
       setError("Ödeme gönderilecek kasa veya banka hesabını seçiniz.");
       return;
     }
-    if (amount <= 0 || amount > remaining) {
+    if (amount <= 0 || amount > maximumAmount) {
       setError(
-        `Ödeme tutarı 0'dan büyük ve en fazla ${fmt(remaining, plan.currency)} olabilir.`,
+        `Ödeme tutarı 0'dan büyük ve en fazla ${fmt(maximumAmount, plan.currency)} olabilir.`,
       );
       return;
     }
@@ -3739,60 +3977,14 @@ function Payment({
     pay(amount, account, note);
   };
   return (
-    <Modal title="ÖDEME FORMU" close={close}>
+    <Modal title={correction ? "ÖDEME GÜNCELLEME FORMU" : "ÖDEME FORMU"} close={close} className="payment-modal">
       <div className="payment-layout">
-        <div className="debt">
-          <table>
-            <thead>
-              <tr>
-                <th>ÖDEME TÜRÜ</th>
-                <th>GELİR</th>
-                <th>GİDER</th>
-                <th>KALAN</th>
-              </tr>
-            </thead>
-            <tbody>
-              {transactions.length ? (
-                transactions.map((transaction, index) => {
-                  const paidThroughRow = transactions
-                    .slice(0, index + 1)
-                    .reduce((sum, row) => sum + row.amount, 0);
-                  return (
-                    <tr key={transaction.id}>
-                      <td>{transaction.payment}</td>
-                      <td>0,00</td>
-                      <td>{fmt(transaction.amount, transaction.currency)}</td>
-                      <td>
-                        {fmt(
-                          Math.max(0, plan.amount - paidThroughRow),
-                          plan.currency,
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={4}>Henüz ödeme kaydı yok</td>
-                </tr>
-              )}
-            </tbody>
-            <tfoot>
-              <tr className="table-total">
-                <td>TOPLAM</td>
-                <td>—</td>
-                <td>{fmt(transactions.reduce((sum, transaction) => sum + transaction.amount, 0), plan.currency)}</td>
-                <td>{fmt(Math.max(0, plan.amount - plan.paid), plan.currency)}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
         <div className="modal-grid">
           <Field l="ŞUBE">
             <input value={branch} readOnly />
           </Field>
           <Field l="İŞLEM YAPAN">
-            <input value="ARAFAT ŞİMŞEK" readOnly />
+            <input value={currentUser || "—"} readOnly />
           </Field>
           <Field l="YIL">
             <input value={plan.year} readOnly />
@@ -3803,20 +3995,14 @@ function Payment({
           <Field l="FİRMA/PARTNER">
             <input value={plan.company} readOnly />
           </Field>
-          <Field l="BARKOD">
-            <input
-              value={`${plan.id}-${plan.company}-${plan.group}-${formatDate(plan.due)}`}
-              readOnly
-            />
-          </Field>
           <Field l="KAYIT TARİHİ">
             <input value={formatDate(today)} readOnly />
           </Field>
-          <Field l="ÜLKE">
-            <input value="TÜRKİYE" readOnly />
+          <Field l="GİDEN ÜLKE">
+            <input value={outgoingCountry} readOnly />
           </Field>
-          <Field l="İL/BÖLGE">
-            <input value="GENEL MERKEZ" readOnly />
+          <Field l="GİDEN İL/BÖLGE">
+            <input value={outgoingRegion} readOnly />
           </Field>
           <Field l="ÖDENEN TARİHİ">
             <input value={formatDate(today)} readOnly />
@@ -3833,7 +4019,7 @@ function Payment({
           <Field l="GRUP">
             <input value={plan.group} readOnly />
           </Field>
-          <Field l="ÖDEME GÖN. KASA">
+          <Field l="ÖDEME GÖNDEREN KASA / HESAP">
             <Select
               v={account}
               set={(value) => { setAccount(value); setShowBalanceWarning(false); }}
@@ -3844,13 +4030,13 @@ function Payment({
             <Select v={plan.group} set={() => {}} o={[plan.group]} />
           </Field>
           <Field l="PARA BİRİMİ">
-            <input value={plan.currency} readOnly />
+            <input value={planCurrency} readOnly />
           </Field>
           <Field l="TUTAR">
             <input
               type="number"
               min={0.01}
-              max={remaining}
+              max={maximumAmount}
               step="0.01"
               value={amount}
               onChange={(e) => {
@@ -3866,11 +4052,15 @@ function Payment({
         </div>
       </div>
       <p className="payment-note">
-        Not: Kısmi ödeme yapabilirsiniz. Girilen tutar kalan borcu aşamaz.
+        {correction
+          ? "Not: Kayıtlı ödeme tutarını ve ödeme yapılan hesabı güncelleyebilirsiniz."
+          : "Not: Kısmi ödeme yapabilirsiniz. Girilen tutar kalan borcu aşamaz."}
       </p>
-      {account !== "--Seçiniz--" ? <div className="payment-balance-preview">
-        <span>Mevcut bakiye: <b>{fmt(currentBalance, plan.currency)}</b></span>
-        <span>İşlem sonrası: <b className={projectedBalance < 0 ? "negative" : ""}>{fmt(projectedBalance, plan.currency)}</b></span>
+      {account !== "--Seçiniz--" ? <div className="payment-account-balance">
+        <div><small>SEÇİLEN KASA / HESAP</small><strong>{account}</strong><span>{selectedAccount?.type ?? "HESAP"} · {planCurrency}</span></div>
+        <div><small>MEVCUT BAKİYE</small><b>{fmt(currentBalance, planCurrency)}</b></div>
+        <div><small>BU İŞLEM</small><b>- {fmt(amount, planCurrency)}</b></div>
+        <div className={projectedBalance < 0 ? "negative" : "positive"}><small>İŞLEM SONRASI</small><b>{fmt(projectedBalance, planCurrency)}</b></div>
       </div> : null}
       {showBalanceWarning ? <div className="inline-balance-warning" role="alert">
         <div>
@@ -3886,14 +4076,14 @@ function Payment({
       <button
         className="exit payment-save"
         disabled={
-          remaining <= 0 ||
+          maximumAmount <= 0 ||
           account === "--Seçiniz--" ||
           amount <= 0 ||
-          amount > remaining
+          amount > maximumAmount
         }
         onClick={submitPayment}
       >
-        <CheckCircle2 /> ÖDEMEYİ KAYDET VE KASADAN DÜŞ
+        <CheckCircle2 /> {correction ? "ÖDEMEYİ GÜNCELLE" : "ÖDEMEYİ KAYDET VE KASADAN DÜŞ"}
       </button>
       <div className="balances">
         <span>
@@ -3909,18 +4099,170 @@ function Payment({
     </Modal>
   );
 }
+type ManagedUser = { id: number; username: string; displayName: string; role: "admin" | "user"; active: boolean };
+function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: "settings-users" | "settings-personnel" | "settings-payroll"; units: PaymentUnit[]; setUnits: (units: PaymentUnit[]) => void; plans: Plan[]; setPlans: (plans: Plan[]) => void; rows: Row[] }) {
+  const [users, setUsers] = useState<ManagedUser[]>([]);
+  const emptyUserForm = () => ({ id: 0, displayName: "", username: "", password: "", role: "user" as "admin" | "user", active: true });
+  const [form, setForm] = useState(emptyUserForm);
+  const [message, setMessage] = useState("");
+  const emptyPersonnel = () => ({ id: 0, name: "", title: "", tcNumber: "", sgkNumber: "", iban: "", hireDate: "", workDays: "30", monthlySalary: "", sgkEmployeeRate: "14", unemploymentEmployeeRate: "1", incomeTaxRate: "15", stampTaxRate: "0.759", sgkEmployerRate: "15.5", unemploymentEmployerRate: "2", year: String(new Date().getFullYear()), month: months[new Date().getMonth()], due: today });
+  const [personnel, setPersonnel] = useState(emptyPersonnel);
+  const load = useCallback(async () => {
+    const response = await fetch("/api/users", { cache: "no-store" });
+    const result = await response.json() as { users?: ManagedUser[]; error?: string };
+    if (response.ok) setUsers(result.users ?? []); else setMessage(result.error ?? "Kullanıcılar alınamadı.");
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!form.id && form.password.length < 8) { setMessage("Yeni kullanıcı için en az 8 karakterli şifre giriniz."); return; }
+    const response = await fetch("/api/users", { method: form.id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+    const result = await response.json() as { users?: ManagedUser[]; error?: string };
+    if (!response.ok) { setMessage(result.error ?? "Kullanıcı kaydedilemedi."); return; }
+    setUsers(result.users ?? []); setForm(emptyUserForm()); setMessage(form.id ? "Kullanıcı bilgileri ve yetkileri güncellendi." : "Kullanıcı kaydedildi.");
+  };
+  const remove = async (id: number) => {
+    const response = await fetch("/api/users", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+    const result = await response.json() as { users?: ManagedUser[]; error?: string };
+    if (!response.ok) { setMessage(result.error ?? "Kullanıcı silinemedi."); return; }
+    setUsers(result.users ?? []); setMessage("Kullanıcı silindi.");
+  };
+  const savePersonnel = (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = personnel.name.trim().toLocaleUpperCase("tr-TR");
+    const monthlySalary = Number(personnel.monthlySalary);
+    if (!name || !Number.isFinite(monthlySalary) || monthlySalary <= 0) { setMessage("Personel adı ve aylık maaş zorunludur."); return; }
+    const existing = units.find((unit) => unit.id === personnel.id || unit.group === "PERSONEL" && unit.name === name);
+    const unit: PaymentUnit = {
+      id: existing?.id ?? createNumericId(), scope: "Proje", group: "PERSONEL", name, branch, country: "TÜRKİYE", region: "GENEL MERKEZ", phone: existing?.phone ?? "", status: "AKTİF",
+      title: personnel.title.trim().toLocaleUpperCase("tr-TR"), monthlySalary, tcNumber: personnel.tcNumber.trim(), sgkNumber: personnel.sgkNumber.trim(), iban: personnel.iban.replaceAll(" ", "").toLocaleUpperCase("tr-TR"), hireDate: personnel.hireDate,
+      workDays: Number(personnel.workDays) || 30, sgkEmployeeRate: Number(personnel.sgkEmployeeRate), unemploymentEmployeeRate: Number(personnel.unemploymentEmployeeRate), incomeTaxRate: Number(personnel.incomeTaxRate), stampTaxRate: Number(personnel.stampTaxRate), sgkEmployerRate: Number(personnel.sgkEmployerRate), unemploymentEmployerRate: Number(personnel.unemploymentEmployerRate),
+    };
+    setUnits(existing ? units.map((item) => item.id === existing.id ? unit : item) : [...units, unit]);
+    const salaryPlan = plans.find((plan) => plan.type === "PERSONEL" && plan.company === name && plan.planType === "MAAŞ" && plan.year === personnel.year && plan.month === personnel.month);
+    const nextPlan: Plan = { id: salaryPlan?.id ?? createNumericId(), company: name, type: "PERSONEL", planType: "MAAŞ", group: "MAAŞ", invoiceDate: personnel.due, due: personnel.due, entryDate: today, year: personnel.year, month: personnel.month, amount: monthlySalary, paid: salaryPlan?.paid ?? 0, currency: "TRY", payment: planStatus(monthlySalary, salaryPlan?.paid ?? 0), order: "BEKLİYOR", description: `${personnel.month} ${personnel.year} maaş planı` };
+    setPlans(salaryPlan ? plans.map((plan) => plan.id === salaryPlan.id ? nextPlan : plan) : [...plans, nextPlan]);
+    setPersonnel(emptyPersonnel());
+    setMessage(salaryPlan ? "Personel ve aylık maaş planı güncellendi." : "Personel ve aylık maaş planı kaydedildi.");
+  };
+  return <section className="user-settings">
+    {view === "settings-users" ? <>
+    <div className="section-heading"><span>AYARLAR</span><h2>Giriş yapan kullanıcılar</h2><p>Kullanıcı adı ve şifreyle sisteme girecek kişileri tanımlayın.</p></div>
+    <form className="user-form" onSubmit={save}>
+      <Field l="AD SOYAD"><input value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} required /></Field>
+      <Field l="KULLANICI ADI"><input value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} required autoComplete="off" /></Field>
+      <Field l={form.id ? "YENİ ŞİFRE (İSTEĞE BAĞLI)" : "ŞİFRE"}><input type="password" minLength={8} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} required={!form.id} autoComplete="new-password" /></Field>
+      <Field l="YETKİ"><Select v={form.role} set={(role) => setForm({ ...form, role: role as "admin" | "user" })} o={["user", "admin"]} /></Field>
+      <Field l="DURUM"><Select v={form.active ? "AKTİF" : "PASİF"} set={(status) => setForm({ ...form, active: status === "AKTİF" })} o={["AKTİF", "PASİF"]} /></Field>
+      <button className="add" type="submit"><Plus /> {form.id ? "Kullanıcıyı Güncelle" : "Kullanıcı Ekle"}</button>
+      {form.id ? <button className="mini" type="button" onClick={() => setForm(emptyUserForm())}>Vazgeç</button> : null}
+    </form>
+    {message ? <div className="settings-message" role="status">{message}</div> : null}
+    <table className="records settings-table"><thead><tr><th>AD SOYAD</th><th>KULLANICI ADI</th><th>YETKİ</th><th>DURUM</th><th>İŞLEM</th></tr></thead><tbody>{users.map((user) => <tr key={user.id}><td>{user.displayName}</td><td>{user.username}</td><td>{user.role === "admin" ? "YÖNETİCİ" : "KULLANICI"}</td><td>{user.active ? "AKTİF" : "PASİF"}</td><td><button className="mini" type="button" onClick={() => setForm({ id: user.id, displayName: user.displayName, username: user.username, password: "", role: user.role, active: user.active })}>Düzenle</button> <button className="mini red" type="button" onClick={() => void remove(user.id)}>Sil</button></td></tr>)}</tbody></table>
+    </> : null}
+    {view === "settings-personnel" ? <>
+    <div className="section-heading"><span>PERSONEL AYARLARI</span><h2>Personel ve aylık maaş planı</h2><p>Personeli tanımlayın; seçilen ayın maaş planı otomatik oluşsun. Aynı ay yeniden kaydedilirse maaş zammı mevcut plana uygulanır.</p></div>
+    <form className="user-form personnel-form" onSubmit={savePersonnel}>
+      <Field l="PERSONEL ADI"><input value={personnel.name} onChange={(event) => setPersonnel({ ...personnel, name: event.target.value })} required /></Field>
+      <Field l="UNVAN"><input value={personnel.title} onChange={(event) => setPersonnel({ ...personnel, title: event.target.value })} /></Field>
+      <Field l="T.C. KİMLİK NO"><input inputMode="numeric" maxLength={11} value={personnel.tcNumber} onChange={(event) => setPersonnel({ ...personnel, tcNumber: event.target.value.replace(/\D/g, "") })} /></Field>
+      <Field l="SGK SİCİL NO"><input value={personnel.sgkNumber} onChange={(event) => setPersonnel({ ...personnel, sgkNumber: event.target.value })} /></Field>
+      <Field l="IBAN"><input value={personnel.iban} onChange={(event) => setPersonnel({ ...personnel, iban: event.target.value })} /></Field>
+      <Field l="İŞE GİRİŞ TARİHİ"><TurkishDateInput value={personnel.hireDate} setValue={(hireDate) => setPersonnel({ ...personnel, hireDate })} /></Field>
+      <Field l="PRİM GÜNÜ"><input type="number" min="0" max="31" value={personnel.workDays} onChange={(event) => setPersonnel({ ...personnel, workDays: event.target.value })} /></Field>
+      <Field l="AYLIK MAAŞ (TL)"><input type="number" min="0.01" step="0.01" value={personnel.monthlySalary} onChange={(event) => setPersonnel({ ...personnel, monthlySalary: event.target.value })} required /></Field>
+      <Field l="İŞÇİ SGK %"><input type="number" min="0" step="0.001" value={personnel.sgkEmployeeRate} onChange={(event) => setPersonnel({ ...personnel, sgkEmployeeRate: event.target.value })} /></Field>
+      <Field l="İŞÇİ İŞSİZLİK %"><input type="number" min="0" step="0.001" value={personnel.unemploymentEmployeeRate} onChange={(event) => setPersonnel({ ...personnel, unemploymentEmployeeRate: event.target.value })} /></Field>
+      <Field l="GELİR VERGİSİ %"><input type="number" min="0" step="0.001" value={personnel.incomeTaxRate} onChange={(event) => setPersonnel({ ...personnel, incomeTaxRate: event.target.value })} /></Field>
+      <Field l="DAMGA VERGİSİ %"><input type="number" min="0" step="0.001" value={personnel.stampTaxRate} onChange={(event) => setPersonnel({ ...personnel, stampTaxRate: event.target.value })} /></Field>
+      <Field l="İŞVEREN SGK %"><input type="number" min="0" step="0.001" value={personnel.sgkEmployerRate} onChange={(event) => setPersonnel({ ...personnel, sgkEmployerRate: event.target.value })} /></Field>
+      <Field l="İŞVEREN İŞSİZLİK %"><input type="number" min="0" step="0.001" value={personnel.unemploymentEmployerRate} onChange={(event) => setPersonnel({ ...personnel, unemploymentEmployerRate: event.target.value })} /></Field>
+      <Field l="YIL"><input type="number" min="2020" max="2100" value={personnel.year} onChange={(event) => setPersonnel({ ...personnel, year: event.target.value })} required /></Field>
+      <Field l="AY"><Select v={personnel.month} set={(month) => setPersonnel({ ...personnel, month })} o={months} /></Field>
+      <Field l="SON ÖDEME TARİHİ"><TurkishDateInput value={personnel.due} setValue={(due) => setPersonnel({ ...personnel, due })} /></Field>
+      <button className="add" type="submit"><Plus /> Personel ve Maaş Planını Kaydet</button>
+    </form>
+    {message ? <div className="settings-message" role="status">{message}</div> : null}
+    <table className="records settings-table"><thead><tr><th>PERSONEL</th><th>UNVAN</th><th>SGK SİCİL</th><th>AYLIK MAAŞ</th><th>PRİM GÜNÜ</th><th>DURUM</th><th>İŞLEM</th></tr></thead><tbody>{units.filter((unit) => unit.group === "PERSONEL").map((unit) => <tr key={unit.id}><td>{unit.name}</td><td>{unit.title || "—"}</td><td>{unit.sgkNumber || "—"}</td><td>{fmt(unit.monthlySalary ?? 0)}</td><td>{unit.workDays ?? 30}</td><td>{unit.status}</td><td><button className="mini" type="button" onClick={() => setPersonnel({ id: unit.id, name: unit.name, title: unit.title ?? "", tcNumber: unit.tcNumber ?? "", sgkNumber: unit.sgkNumber ?? "", iban: unit.iban ?? "", hireDate: unit.hireDate ?? "", workDays: String(unit.workDays ?? 30), monthlySalary: String(unit.monthlySalary ?? ""), sgkEmployeeRate: String(unit.sgkEmployeeRate ?? 14), unemploymentEmployeeRate: String(unit.unemploymentEmployeeRate ?? 1), incomeTaxRate: String(unit.incomeTaxRate ?? 15), stampTaxRate: String(unit.stampTaxRate ?? 0.759), sgkEmployerRate: String(unit.sgkEmployerRate ?? 15.5), unemploymentEmployerRate: String(unit.unemploymentEmployerRate ?? 2), year: String(new Date().getFullYear()), month: months[new Date().getMonth()], due: today })}>Düzenle / Aylık Plan</button></td></tr>)}</tbody></table>
+    </> : null}
+    {view === "settings-payroll" ? <div>
+      <Payroll plans={plans} rows={rows} units={units} />
+    </div> : null}
+  </section>;
+}
+
+function Payroll({ plans, rows, units }: { plans: Plan[]; rows: Row[]; units: PaymentUnit[] }) {
+  const personnel = units.filter((unit) => unit.group === "PERSONEL");
+  const years = Array.from(new Set([...plans.filter((plan) => plan.type === "PERSONEL").map((plan) => plan.year), String(new Date().getFullYear())])).sort();
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [month, setMonth] = useState(months[new Date().getMonth()]);
+  const [name, setName] = useState("");
+  const selectedPlans = plans.filter((plan) => plan.type === "PERSONEL" && plan.year === year && plan.month === month && (!name || plan.company === name));
+  const selectedPeople = personnel.filter((person) => !name || person.name === name);
+  return <section className="payroll-page">
+    <div className="section-heading"><span>PERSONEL</span><h2>Maaş Bordrosu</h2><p>Ay ve personel seçerek maaş, yemek, prim ve diğer tahakkukları tek bordroda görüntüleyip yazdırın.</p></div>
+    <div className="report-card payroll-filters">
+      <Field l="YIL"><Select v={year} set={setYear} o={years} /></Field>
+      <Field l="AY"><Select v={month} set={setMonth} o={months} /></Field>
+      <Field l="PERSONEL"><Select v={name} set={setName} o={["", ...personnel.map((person) => person.name)]} /></Field>
+      <button className="add" type="button" onClick={() => window.print()}><Printer /> Bordroyu Yazdır</button>
+    </div>
+    {selectedPeople.map((person) => {
+      const personPlans = selectedPlans.filter((plan) => plan.company === person.name);
+      const earningTypes = new Set(["MAAŞ", "YEMEK", "YOL", "PRİM / İKRAMİYE", "TEŞVİK", "HUZUR HAKKI", "TAZMİNAT"]);
+      const earningPlans = personPlans.filter((plan) => earningTypes.has(plan.planType ?? plan.group));
+      const gross = earningPlans.reduce((sum, plan) => sum + plan.amount, 0);
+      const advance = personPlans.filter((plan) => (plan.planType ?? plan.group) === "AVANS").reduce((sum, plan) => sum + plan.amount, 0);
+      const paid = personPlans.reduce((sum, plan) => sum + plan.paid, 0);
+      const sgkEmployeeRate = person.sgkEmployeeRate ?? 14;
+      const unemploymentEmployeeRate = person.unemploymentEmployeeRate ?? 1;
+      const incomeTaxRate = person.incomeTaxRate ?? 15;
+      const stampTaxRate = person.stampTaxRate ?? 0.759;
+      const sgkEmployerRate = person.sgkEmployerRate ?? 15.5;
+      const unemploymentEmployerRate = person.unemploymentEmployerRate ?? 2;
+      const sgkEmployee = gross * sgkEmployeeRate / 100;
+      const unemploymentEmployee = gross * unemploymentEmployeeRate / 100;
+      const incomeTaxBase = Math.max(0, gross - sgkEmployee - unemploymentEmployee);
+      const incomeTax = incomeTaxBase * incomeTaxRate / 100;
+      const stampTax = gross * stampTaxRate / 100;
+      const totalDeductions = sgkEmployee + unemploymentEmployee + incomeTax + stampTax + advance;
+      const netPay = Math.max(0, gross - totalDeductions);
+      const sgkEmployer = gross * sgkEmployerRate / 100;
+      const unemploymentEmployer = gross * unemploymentEmployerRate / 100;
+      const employerCost = gross + sgkEmployer + unemploymentEmployer;
+      const paymentDates = rows.filter((row) => personPlans.some((plan) => plan.id === row.planId)).map((row) => row.date).sort();
+      return <article className="payroll-slip" key={person.id}>
+        <header><div><strong>YEDİRENK DERNEĞİ (GENEL MERKEZ)</strong><span>{year} {month} ÜCRET BORDROSU</span><small>İşyeri / Şube: GENEL MERKEZ</small></div><div><b>{person.name}</b><span>{person.title || "PERSONEL"}</span><small>Bordro No: {year}-{String(months.indexOf(month) + 1).padStart(2, "0")}-{person.id}</small></div></header>
+        <div className="payroll-identity">
+          <div><span>T.C. Kimlik No</span><b>{person.tcNumber || "—"}</b></div><div><span>SGK Sicil No</span><b>{person.sgkNumber || "—"}</b></div><div><span>İşe Giriş Tarihi</span><b>{formatDate(person.hireDate) || "—"}</b></div><div><span>Prim / Çalışma Günü</span><b>{person.workDays ?? 30}</b></div><div><span>IBAN</span><b>{person.iban || "—"}</b></div><div><span>Para Birimi</span><b>TRY / TL</b></div>
+        </div>
+        <div className="payroll-columns">
+          <section><h3>KAZANÇLAR</h3><table className="records"><thead><tr><th>KAZANÇ TÜRÜ</th><th>TUTAR</th></tr></thead><tbody>{earningPlans.map((plan) => <tr key={plan.id}><td>{plan.planType ?? plan.group}</td><td>{fmt(plan.amount)}</td></tr>)}{!earningPlans.length && <tr><td colSpan={2} className="none">Kazanç bulunamadı.</td></tr>}</tbody><tfoot><tr><td>BRÜT KAZANÇ</td><td>{fmt(gross)}</td></tr></tfoot></table></section>
+          <section><h3>YASAL VE DİĞER KESİNTİLER</h3><table className="records"><thead><tr><th>KESİNTİ</th><th>ORAN</th><th>TUTAR</th></tr></thead><tbody><tr><td>SGK İşçi Payı</td><td>%{sgkEmployeeRate}</td><td>{fmt(sgkEmployee)}</td></tr><tr><td>İşsizlik İşçi Payı</td><td>%{unemploymentEmployeeRate}</td><td>{fmt(unemploymentEmployee)}</td></tr><tr><td>Gelir Vergisi</td><td>%{incomeTaxRate}</td><td>{fmt(incomeTax)}</td></tr><tr><td>Damga Vergisi</td><td>%{stampTaxRate}</td><td>{fmt(stampTax)}</td></tr><tr><td>Avans / Diğer</td><td>—</td><td>{fmt(advance)}</td></tr></tbody><tfoot><tr><td colSpan={2}>TOPLAM KESİNTİ</td><td>{fmt(totalDeductions)}</td></tr></tfoot></table></section>
+        </div>
+        <div className="payroll-summary"><div><span>SGK MATRAHI</span><b>{fmt(gross)}</b></div><div><span>GELİR VERGİSİ MATRAHI</span><b>{fmt(incomeTaxBase)}</b></div><div className="net"><span>NET ÖDENECEK</span><b>{fmt(netPay)}</b></div><div><span>PLANLARDAN ÖDENEN</span><b>{fmt(paid)}</b></div><div><span>ÖDEME TARİHİ</span><b>{paymentDates.length ? formatDate(paymentDates.at(-1)) : "—"}</b></div></div>
+        <div className="payroll-employer"><h3>İŞVEREN MALİYETİ</h3><span>Brüt ücret <b>{fmt(gross)}</b></span><span>SGK işveren payı (%{sgkEmployerRate}) <b>{fmt(sgkEmployer)}</b></span><span>İşsizlik işveren payı (%{unemploymentEmployerRate}) <b>{fmt(unemploymentEmployer)}</b></span><span>Toplam işveren maliyeti <b>{fmt(employerCost)}</b></span></div>
+        <p className="payroll-note">Vergi ve prim oranları personel kartındaki bordro ayarlarından hesaplanır. İstisna, teşvik ve kümülatif vergi matrahı uygulanacaksa oranlar bordro kesinleştirilmeden önce muhasebe tarafından kontrol edilmelidir.</p>
+        <footer><span>Hazırlayan / Muhasebe<br /><b>Ad Soyad – İmza</b></span><span>Personel<br /><b>{person.name} – İmza</b></span><span>İşveren / Yetkili<br /><b>Ad Soyad – İmza</b></span></footer>
+      </article>;
+    })}
+    {!selectedPeople.length && <div className="report-card none">Ayarlardan personel tanımlayın.</div>}
+  </section>;
+}
 function Modal({
   title,
   close,
   children,
+  className = "",
 }: {
   title: string;
   close: () => void;
   children: React.ReactNode;
+  className?: string;
 }) {
   return (
     <div className="overlay">
-      <div className="modal">
+      <div className={`modal ${className}`}>
         <div className="modal-title">
           <h2>{title}</h2>
           <button onClick={close}>
