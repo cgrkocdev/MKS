@@ -36,6 +36,7 @@ import {
 type Page =
   "home" | "cash-in" | "transfer" | "currency" | "cash-out" | "planning" | "settings-users" | "settings-personnel" | "settings-payroll" | ReportPage;
 export type Row = {
+  performedBy?: string;
   kind?: "cash-in" | "cash-out" | "transfer" | "currency";
   movementType?: string;
   recordDate?: string;
@@ -1211,7 +1212,7 @@ export default function Home() {
           ) : page === "cash-out" ? (
             <CashOut plans={plans} rows={rows} units={units} openPay={(plan, correction = false) => setPaying({ plan, correction })} />
           ) : (
-            <CashPage key={page} type={page as "cash-in" | "transfer" | "currency"} rows={rows} setRows={setRows} />
+            <CashPage key={page} type={page as "cash-in" | "transfer" | "currency"} rows={rows} setRows={setRows} currentUser={currentUser} />
           )}
         </div>
         <footer>MKS Ön Muhasebe ©2026</footer>
@@ -1981,10 +1982,12 @@ function CashPage({
   type,
   rows,
   setRows,
+  currentUser,
 }: {
   type: Exclude<Page, "home" | "planning" | "settings-users" | "settings-personnel" | "settings-payroll" | ReportPage>;
   rows: Row[];
   setRows: (r: Row[]) => void;
+  currentUser: string;
 }) {
   const isIn = type === "cash-in",
     virman = type === "transfer" || type === "currency";
@@ -2121,6 +2124,7 @@ function CashPage({
     setRows([
         {
           id: editingId ?? createNumericId(),
+          performedBy: rows.find((row) => row.id === editingId)?.performedBy ?? currentUser,
           kind: type,
           movementType: f.movement,
           recordDate: rows.find((row) => row.id === editingId)?.recordDate ?? today,
@@ -2173,7 +2177,7 @@ function CashPage({
     <>
       <div className="form-list">
         <section className="entry">
-          <Fixed hideBranch={isIn} />
+          <Fixed hideBranch={isIn} currentUser={currentUser} />
           {virman ? (
             <>
               <Field l="İŞLEM TARİHİ">
@@ -2470,7 +2474,7 @@ function CashPosition({ rows }: { rows: Row[] }) {
     </section>
   );
 }
-function Fixed({ hideBranch = false }: { hideBranch?: boolean }) {
+function Fixed({ hideBranch = false, currentUser }: { hideBranch?: boolean; currentUser: string }) {
   return (
     <>
       {!hideBranch ? (
@@ -2479,7 +2483,7 @@ function Fixed({ hideBranch = false }: { hideBranch?: boolean }) {
         </Field>
       ) : null}
       <Field l="İŞLEM YAPAN">
-        <Select v="ARAFAT ŞİMŞEK" set={() => {}} o={["ARAFAT ŞİMŞEK"]} />
+        <input value={currentUser || "—"} readOnly />
       </Field>
       <Field l="YIL">
         <input value={today.slice(0, 4)} readOnly />
