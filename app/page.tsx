@@ -80,6 +80,28 @@ export type Plan = {
   quantity?: number;
   account?: string;
 };
+
+function mergeConcurrentChanges<T>(
+  baseline: T[],
+  local: T[],
+  remote: T[],
+  keyOf: (item: T) => string,
+) {
+  const baselineByKey = new Map(baseline.map((item) => [keyOf(item), item]));
+  const localByKey = new Map(local.map((item) => [keyOf(item), item]));
+  const deletedKeys = new Set(
+    baseline.filter((item) => !localByKey.has(keyOf(item))).map(keyOf),
+  );
+  const localChanges = local.filter((item) => {
+    const baselineItem = baselineByKey.get(keyOf(item));
+    return !baselineItem || JSON.stringify(baselineItem) !== JSON.stringify(item);
+  });
+  const changedKeys = new Set(localChanges.map(keyOf));
+  return [
+    ...localChanges,
+    ...remote.filter((item) => !deletedKeys.has(keyOf(item)) && !changedKeys.has(keyOf(item))),
+  ];
+}
 type PlanInput = Omit<Plan, "id" | "paid" | "payment">;
 export type PaymentUnit = {
   id: number;
@@ -731,7 +753,7 @@ export default function Home() {
     [notificationsOpen, setNotificationsOpen] = useState(false),
     [notificationsSeen, setNotificationsSeen] = useState(false);
   const revisionRef = useRef(0);
-  const remoteSignatureRef = useRef("");
+  const remoteSignatureRef = useRef("__loading__");
   const latestStateRef = useRef({ rows, plans, units });
   const savingRef = useRef(false);
   const saveTimerRef = useRef<number | null>(null);
@@ -916,24 +938,29 @@ export default function Home() {
       setPlans(snapshot.plans);
       setUnits(snapshot.units);
     };
-    const loadRemote = async () => {
+    const loadRemote = async (force = false) => {
+      const requestSignature = JSON.stringify(latestStateRef.current);
+      const expectedRemoteSignature = remoteSignatureRef.current;
       try {
         const response = await fetch(`/api/state?t=${Date.now()}`, { cache: "no-store" });
         if (!response.ok) throw new Error("Ortak veriler alınamadı.");
         const state = await response.json() as { revision: number; rows: Row[]; plans: Plan[]; units: PaymentUnit[] };
         if (stopped) return;
+        const currentSignature = JSON.stringify(latestStateRef.current);
+        const localChangedDuringRequest = currentSignature !== requestSignature;
+        const requestStartedClean = expectedRemoteSignature === "__loading__" || requestSignature === expectedRemoteSignature;
+        if (!force && (savingRef.current || localChangedDuringRequest || !requestStartedClean)) return;
         applyRemote(state);
+        setDataReady(true);
         ["mks-finance-snapshot", "mks-cash-rows", "mks-payment-plans", "mks-payment-units"].forEach((key) => localStorage.removeItem(key));
       } catch {
         if (!stopped) setNotice("Merkezi veritabanına ulaşılamadı. Bağlantıyı kontrol edin.");
-      } finally {
-        if (!stopped) setDataReady(true);
       }
     };
-    void loadRemote();
+    void loadRemote(true);
     const timer = window.setInterval(() => {
       const currentSignature = JSON.stringify(latestStateRef.current);
-      if (!savingRef.current && currentSignature === remoteSignatureRef.current) void loadRemote();
+      if (!savingRef.current && (remoteSignatureRef.current === "__loading__" || currentSignature === remoteSignatureRef.current)) void loadRemote();
     }, 5000);
     const onVisible = () => {
       if (document.visibilityState === "visible" && !savingRef.current) void loadRemote();
@@ -965,13 +992,19 @@ export default function Home() {
           const state = await latest.json() as { revision: number; rows: Row[]; plans: Plan[]; units: PaymentUnit[] };
           const sharedUnits = state.units.length ? completePaymentUnits(state.units) : paymentUnitsSeed;
           const remote = { rows: state.rows, plans: state.plans.map(normalizePlan), units: sharedUnits };
+          const baseline = JSON.parse(remoteSignatureRef.current) as { rows: Row[]; plans: Plan[]; units: PaymentUnit[] };
+          const merged = {
+            rows: mergeConcurrentChanges(baseline.rows, snapshot.rows, remote.rows, (row) => String(row.id)),
+            plans: mergeConcurrentChanges(baseline.plans, snapshot.plans, remote.plans, (plan) => String(plan.id)),
+            units: mergeConcurrentChanges(baseline.units, snapshot.units, remote.units, (unit) => `${unit.group}:${unit.name}`),
+          };
           revisionRef.current = state.revision;
           remoteSignatureRef.current = JSON.stringify(remote);
-          latestStateRef.current = remote;
-          setRows(remote.rows);
-          setPlans(remote.plans);
-          setUnits(remote.units);
-          setNotice("Aynı anda başka bilgisayarda işlem yapıldı; güncel ortak veri yüklendi. Lütfen işlemi tekrar girin.");
+          latestStateRef.current = merged;
+          setRows(merged.rows);
+          setPlans(merged.plans);
+          setUnits(merged.units);
+          setNotice("Başka bir bilgisayardaki değişikliklerle kayıt birleştirildi ve yeniden kaydediliyor.");
           return;
         }
         if (!response.ok) throw new Error();
