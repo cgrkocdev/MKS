@@ -36,6 +36,8 @@ function Choice({ label, value, options, change }: { label: string; value: strin
   return <label className="report-field"><span>{label}</span><select value={value} onChange={(event) => change(event.target.value)}><option value="">--Seçiniz--</option>{options.map((option) => <option key={option}>{option}</option>)}</select></label>;
 }
 export default function Reports({ type, rows, plans, units }: { type: ReportPage; rows: Row[]; plans: Plan[]; units: PaymentUnit[] }) {
+  const activeExpenseTypes = unique(units.filter((unit) => unit.group === "CARİ" && unit.status === "AKTİF").map((unit) => unit.name));
+  const typesForGroup = (group: string) => group === "CARİ" ? activeExpenseTypes : planningGroupTypes[group] ?? [];
   const cash = type === "report-in" || type === "report-out";
   const monthly = type.endsWith("-month") || type === "report-installments";
   const companySummary = type === "report-firm" || type === "report-company" || type === "report-company-month" || type === "report-staff";
@@ -109,8 +111,8 @@ export default function Reports({ type, rows, plans, units }: { type: ReportPage
       if (draft.group === "PARTNER") {
         return unique(items.filter((item) => item.group === "PARTNER").map((item) => item.type));
       }
-      return draft.group && planningGroupTypes[draft.group]
-        ? planningGroupTypes[draft.group]
+      return draft.group && typesForGroup(draft.group).length
+        ? typesForGroup(draft.group)
         : unique(items.map((item) => item.type));
     }
     const available = items.filter((item) => key !== "region" || !draft.country || item.country === draft.country).map((item) => item[key]);
@@ -162,7 +164,7 @@ export default function Reports({ type, rows, plans, units }: { type: ReportPage
       <div className="report-quick-grid">
         <Choice label="YIL" value={filters.year} options={choices("year")} change={(v) => quick("year", v)} />
         <Choice label="PLANLANAN GRUP" value={filters.group} options={choices("group")} change={(v) => quick("group", v)} />
-        <Choice label="PLANLANAN TÜR" value={filters.planType} options={filters.group === "PARTNER" ? unique(items.filter((item) => item.group === "PARTNER").map((item) => item.type)) : filters.group && planningGroupTypes[filters.group] ? planningGroupTypes[filters.group] : unique(items.map((item) => item.type))} change={(v) => quick("planType", v)} />
+        <Choice label="PLANLANAN TÜR" value={filters.planType} options={filters.group === "PARTNER" ? unique(items.filter((item) => item.group === "PARTNER").map((item) => item.type)) : filters.group && typesForGroup(filters.group).length ? typesForGroup(filters.group) : unique(items.map((item) => item.type))} change={(v) => quick("planType", v)} />
         {filters.group === "PARTNER" && <Choice label="ÜLKE" value={filters.country} options={choices("country")} change={(v) => quick("country", v)} />}
         <Choice label="PARA BİRİMİ" value={filters.currency} options={["TRY", "USD", "EUR"]} change={(v) => quick("currency", v)} />
         <Choice label="SİPARİŞ DURUMU" value={filters.order} options={["BEKLİYOR", "VERİLDİ", "VERİLMEDİ"]} change={(v) => quick("order", v)} />
