@@ -3807,7 +3807,7 @@ function PlanModal({
       quantity,
       currency: f.type === "PERSONEL" ? "TRY" : f.currency,
       group: f.type === "PERSONEL" ? f.planType : f.group,
-      donationGap: Number(f.donationGap) || 0,
+      donationGap: f.type === "PARTNER" ? Number(f.donationGap) || 0 : 0,
       order: f.type === "PARTNER" ? f.order : "",
     });
   };
@@ -3861,7 +3861,7 @@ function PlanModal({
         <Field l="ÖDEME TARİHİ">
           <TurkishDateInput value={f.due} setValue={(value) => setF({ ...f, due: value })} />
         </Field>
-        <Field l="BAĞIŞ AÇIĞI">
+        {f.type === "PARTNER" ? <Field l="BAĞIŞ AÇIĞI">
           <input
             type="number"
             min={0}
@@ -3869,7 +3869,7 @@ function PlanModal({
             value={f.donationGap}
             onChange={(e) => setF({ ...f, donationGap: e.target.value })}
           />
-        </Field>
+        </Field> : null}
         <Field l="ÖDEME AYI & BAŞLANGIÇ AYI">
           <Select
             v={f.month}
@@ -3952,10 +3952,10 @@ function PlanModal({
           />
         </Field>
       </div>
-      <div className="plan-balance">
+      {f.type === "PARTNER" ? <div className="plan-balance">
         <span>BAKİYE</span>
         <strong>{fmt(Number(f.donationGap) || 0, f.currency)}</strong>
-      </div>
+      </div> : null}
       {error ? <div className="payment-error">{error}</div> : null}
       <button className="add center" onClick={submitPlan}>
         {initial ? "Planı Güncelle" : "Aktif Plan Kaydet"}
