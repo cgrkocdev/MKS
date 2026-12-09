@@ -736,7 +736,9 @@ const completePaymentUnits = (saved: unknown): PaymentUnit[] => {
     .map((unit) => ({ ...unit, group: normalizePlanningGroup(unit.group) }))
     .filter((unit) => unit?.name && !catalog.some((item) => item.name === unit.name && item.group === unit.group))
     .filter((unit) => unit.group !== "PERSONEL" || !planningGroupTypes.PERSONEL.includes(unit.name));
-  return [...catalog, ...custom];
+  return [...catalog, ...custom].filter((unit, index, allUnits) =>
+    allUnits.findIndex((item) => item.group === unit.group && item.name === unit.name) === index,
+  );
 };
 
 export default function Home() {
@@ -3338,7 +3340,7 @@ function Planning({
                     : item,
                 ),
               );
-            } else if (unit.group !== "PERSONEL" || !units.some((item) => item.group === "PERSONEL" && item.name === unit.name)) {
+            } else if (!units.some((item) => item.group === unit.group && item.name === unit.name)) {
               setUnits([{ ...unit, id: createNumericId() }, ...units]);
             }
             if (plan) {
@@ -3347,7 +3349,7 @@ function Planning({
               planEntries.forEach((entry, index) => {
                 const existingIndex = nextPlans.findIndex((item) =>
                   (index === 0 && planId ? item.id === planId : false)
-                  || (item.company === entry.company && item.type === entry.type && item.planType === entry.planType && item.year === entry.year && item.month === entry.month),
+                  || (entry.type === "PERSONEL" && item.company === entry.company && item.type === entry.type && item.planType === entry.planType && item.year === entry.year && item.month === entry.month),
                 );
                 if (existingIndex >= 0) {
                   const existing = nextPlans[existingIndex];
@@ -3358,6 +3360,7 @@ function Planning({
                 }
               });
               setPlans(nextPlans);
+              setShowPlanArchive(true);
             }
             setFirm(unit.name);
             setPlannedGroup(unit.group);
