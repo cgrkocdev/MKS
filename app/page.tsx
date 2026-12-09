@@ -753,6 +753,7 @@ export default function Home() {
     [currentRole, setCurrentRole] = useState<"admin" | "user">("user"),
     [authReady, setAuthReady] = useState(false),
     [dataReady, setDataReady] = useState(false),
+    [dataRevision, setDataRevision] = useState(0),
     [navigating, setNavigating] = useState(false),
     [notificationsOpen, setNotificationsOpen] = useState(false),
     [notificationsSeen, setNotificationsSeen] = useState(false);
@@ -936,6 +937,7 @@ export default function Home() {
       const sharedUnits = state.units.length ? completePaymentUnits(state.units) : paymentUnitsSeed;
       const snapshot = { rows: state.rows, plans: state.plans.map(normalizePlan), units: sharedUnits };
       revisionRef.current = state.revision;
+      setDataRevision(state.revision);
       remoteSignatureRef.current = JSON.stringify(snapshot);
       latestStateRef.current = snapshot;
       setRows(snapshot.rows);
@@ -965,15 +967,21 @@ export default function Home() {
     const timer = window.setInterval(() => {
       const currentSignature = JSON.stringify(latestStateRef.current);
       if (!savingRef.current && (remoteSignatureRef.current === "__loading__" || currentSignature === remoteSignatureRef.current)) void loadRemote();
-    }, 5000);
+    }, 2000);
     const onVisible = () => {
       if (document.visibilityState === "visible" && !savingRef.current) void loadRemote();
     };
+    const onFocus = () => { if (!savingRef.current) void loadRemote(); };
+    const onOnline = () => { if (!savingRef.current) void loadRemote(); };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onOnline);
     return () => {
       stopped = true;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onOnline);
     };
   }, [authReady, authenticated]);
   useEffect(() => {
@@ -1003,6 +1011,7 @@ export default function Home() {
             units: mergeConcurrentChanges(baseline.units, snapshot.units, remote.units, (unit) => `${unit.group}:${unit.name}`),
           };
           revisionRef.current = state.revision;
+          setDataRevision(state.revision);
           remoteSignatureRef.current = JSON.stringify(remote);
           latestStateRef.current = merged;
           setRows(merged.rows);
@@ -1014,6 +1023,7 @@ export default function Home() {
         if (!response.ok) throw new Error();
         const result = await response.json() as { revision: number };
         revisionRef.current = result.revision;
+        setDataRevision(result.revision);
         remoteSignatureRef.current = signature;
       } catch {
         setNotice("Değişiklik merkezi veritabanına kaydedilemedi. Bağlantıyı kontrol edin.");
@@ -1240,7 +1250,7 @@ export default function Home() {
         ><Bell /><strong>Bildirim kutunuzu kontrol edin</strong><span>7 gün içinde vadesi gelen {dueNotifications.length} ödeme bulunuyor.</span></button> : null}
         <div className="workspace">
           {page in reportTitles ? (
-            <Reports key={page} type={page as ReportPage} rows={rows} plans={plans} units={units} />
+            <Reports key={`${page}:${dataRevision}`} type={page as ReportPage} rows={rows} plans={plans} units={units} />
           ) : page === "home" ? (
             <Summary rows={rows} />
           ) : page === "planning" ? (
