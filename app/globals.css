@@ -5328,12 +5328,15 @@ header {
 .cash-out-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .cash-out-table th, .cash-out-table td { padding: 10px 4px; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; text-align: center; }
 .cash-out-table th { position: sticky; top: 0; z-index: 1; background: #065f46; color: white; }
-.cash-out-table th:first-child { width: 86px; }
+.cash-out-table th:first-child { width: 132px; }
 .cash-out-table th:nth-child(4), .cash-out-table th:nth-child(5) { width: 7%; }
 .cash-out-table tbody tr:nth-child(even) { background: #f1f4f2; }
 .cash-out-table td { border-bottom: 1px solid #e3e8e5; }
 .cash-out-pay { padding: 6px 5px; border: 0; border-radius: 4px; background: #047857; color: white; font: inherit; font-size: 10px; cursor: pointer; }
 .cash-out-pay.update { background: #2563eb; }
+.cash-out-row-actions { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.cash-out-delete { padding: 6px 8px; border: 0; border-radius: 4px; background: #fee2e2; color: #b91c1c; font: inherit; font-size: 10px; font-weight: 700; cursor: pointer; }
+.cash-out-delete:hover { background: #fecaca; }
 .cash-out-due-warning { display:flex; align-items:center; gap:10px; margin:0 0 14px; padding:12px 14px; border:1px solid #f5c26b; border-radius:9px; background:#fff8e8; color:#713f12; }
 .cash-out-due-warning > svg { width:20px; height:20px; flex:0 0 auto; }
 .cash-out-due-warning > div { display:grid; gap:3px; }

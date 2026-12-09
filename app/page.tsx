@@ -1248,7 +1248,18 @@ export default function Home() {
           ) : page.startsWith("settings-") ? (
             <UserSettings view={page as "settings-users" | "settings-expenses" | "settings-personnel" | "settings-payroll"} units={units} setUnits={setUnits} plans={plans} setPlans={setPlans} rows={rows} />
           ) : page === "cash-out" ? (
-            <CashOut plans={plans} rows={rows} units={units} openPay={(plan, correction = false) => setPaying({ plan, correction })} />
+            <CashOut
+              plans={plans}
+              rows={rows}
+              units={units}
+              openPay={(plan, correction = false) => setPaying({ plan, correction })}
+              deletePlan={(plan) => {
+                if (!window.confirm(`${plan.company} kaydı ve bu kayda bağlı ödeme hareketleri silinsin mi?`)) return;
+                setPlans(plans.filter((item) => item.id !== plan.id));
+                setRows(rows.filter((row) => row.planId !== plan.id));
+                setNotice(`${plan.company} ödeme planı silindi.`);
+              }}
+            />
           ) : (
             <CashPage key={page} type={page as "cash-in" | "transfer" | "currency"} rows={rows} setRows={setRows} currentUser={currentUser} />
           )}
@@ -1266,12 +1277,16 @@ export default function Home() {
           close={() => setPaying(null)}
           pay={(amount, account, note, planType) => {
             const activePlan = paying.plan;
+            const updatedCompany = activePlan.type === "CARİ" ? planType : activePlan.company;
+            const updatedGroup = activePlan.type === "CARİ" ? planType : activePlan.group;
             if (paying.correction) {
               const correctedPaid = Math.min(amount, activePlan.amount);
               if (correctedPaid <= 0) return;
               setPlans(plans.map((plan) => plan.id === activePlan.id ? {
                 ...plan,
                 planType,
+                company: updatedCompany,
+                group: updatedGroup,
                 paid: correctedPaid,
                 account,
                 lastPaidDate: today,
@@ -1286,7 +1301,7 @@ export default function Home() {
                   account,
                   amount: correctedPaid,
                   currency: activePlan.currency,
-                  note: `${activePlan.company} - ${note || activePlan.group} (güncellendi)`,
+                  note: `${updatedCompany} - ${note || updatedGroup} (güncellendi)`,
                   planId: activePlan.id,
                 },
                 ...rows.filter((row) => row.planId !== activePlan.id),
@@ -1304,6 +1319,8 @@ export default function Home() {
                   ? {
                       ...p,
                       planType,
+                      company: updatedCompany,
+                      group: updatedGroup,
                       paid: p.paid + paidAmount,
                       account,
                       lastPaidDate: today,
@@ -1321,7 +1338,7 @@ export default function Home() {
                 account,
                 amount: paidAmount,
                 currency: activePlan.currency,
-                note: `${activePlan.company} - ${note || activePlan.group}`,
+                note: `${updatedCompany} - ${note || updatedGroup}`,
                 planId: activePlan.id,
               },
               ...rows,
@@ -1824,7 +1841,7 @@ function Summary({ rows }: { rows: Row[] }) {
 
 const cashOutCategory = (group: string) => group === "PARTNER" ? "PARTNER" : group === "PERSONEL" ? "PERSONEL" : "CARİ";
 
-function CashOut({ plans, rows, units, openPay }: { plans: Plan[]; rows: Row[]; units: PaymentUnit[]; openPay: (plan: Plan, correction?: boolean) => void }) {
+function CashOut({ plans, rows, units, openPay, deletePlan }: { plans: Plan[]; rows: Row[]; units: PaymentUnit[]; openPay: (plan: Plan, correction?: boolean) => void; deletePlan: (plan: Plan) => void }) {
   const [advancedSearch, setAdvancedSearch] = useState("");
   const emptyQuery = {
     group: "TÜMÜ",
@@ -2004,7 +2021,10 @@ function CashOut({ plans, rows, units, openPay }: { plans: Plan[]; rows: Row[]; 
                 ?? (isValidIsoDate(plan.due) ? plan.due : undefined)
               : undefined;
             return <tr key={plan.id}>
-              <td><button className={`cash-out-pay${paid ? " update" : ""}`} title={paid ? "Tamamlanan ödemeyi güncelle" : "Ödeme formunu aç"} onClick={() => openPay(plan, paid)}>{paid ? "Güncelle" : "Ödeme Yap »"}</button></td>
+              <td><div className="cash-out-row-actions">
+                <button className={`cash-out-pay${paid ? " update" : ""}`} title={paid ? "Tamamlanan ödemeyi güncelle" : "Ödeme formunu aç"} onClick={() => openPay(plan, paid)}>{paid ? "Güncelle" : "Ödeme Yap »"}</button>
+                <button className="cash-out-delete" title="Ödeme planını ve bağlı hareketleri sil" onClick={() => deletePlan(plan)}>Sil</button>
+              </div></td>
               <td>{plan.type}</td><td>{plan.company}</td><td>{plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)}</td><td>{plan.group}</td><td>{plan.account || "—"}</td><td>{currencyCode(plan.currency)}</td><td>{formatDate(plan.entryDate ?? plan.invoiceDate)}</td>
               <td>{formatDate(plan.due)}</td><td>{formatDate(lastPayment) || "—"}</td><td>{plan.year}</td><td>{plan.month}</td>
               <td>{fmt(plan.amount, plan.currency)}</td><td>{fmt(plan.paid, plan.currency)}</td><td>{fmt(remaining, plan.currency)}</td>

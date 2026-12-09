@@ -94,8 +94,10 @@ export default function Reports({ type, rows, plans, units }: { type: ReportPage
     entry.items.push(item); entry.amount += item.amount; entry.paid += item.paid; entry.remaining += item.remaining; grouped.set(key, entry);
   });
   const result = Array.from(grouped.values());
-  const groupedStatus = (row: { amount: number; paid: number; remaining: number }) =>
-    row.amount > 0 && row.remaining <= 0 ? "ÖDENDİ" : row.paid > 0 ? "KISMİ" : "ÖDENMEDİ";
+  const groupedStatus = (row: { first: Item; amount: number; paid: number; remaining: number }) =>
+    cash
+      ? row.first.paymentStatus ?? "ÖDENDİ"
+      : row.amount > 0 && row.remaining <= 0 ? "ÖDENDİ" : row.paid > 0 ? "KISMİ" : "ÖDENMEDİ";
   const apply = () => {
     if (draft.invoiceStart && draft.invoiceEnd && draft.invoiceStart > draft.invoiceEnd || draft.paymentStart && draft.paymentEnd && draft.paymentStart > draft.paymentEnd) { setError("Başlangıç tarihi bitiş tarihinden sonra olamaz."); return; }
     setError(""); setFilters({ ...draft }); setExpanded(null);
