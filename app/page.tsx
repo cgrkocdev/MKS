@@ -2861,6 +2861,13 @@ function Planning({
         .toLocaleLowerCase("tr-TR")
         .includes(unitSearch.toLocaleLowerCase("tr-TR")),
   );
+  const visibleUnitKeys = new Set(visibleUnits.map((unit) => `${unit.group}:${unit.name}`));
+  const visiblePlanRecords = plans
+    .filter((plan) => visibleUnitKeys.has(`${plan.type}:${plan.company}`))
+    .filter((plan) => `${plan.company} ${plan.planType ?? ""} ${plan.group} ${plan.amount} ${plan.description ?? ""}`
+      .toLocaleLowerCase("tr-TR")
+      .includes(unitSearch.toLocaleLowerCase("tr-TR")))
+    .sort((a, b) => (b.entryDate ?? b.invoiceDate).localeCompare(a.entryDate ?? a.invoiceDate) || b.id - a.id);
   const filtered = plans.filter(
     (plan) =>
       plan.company === firm &&
@@ -2999,20 +3006,17 @@ function Planning({
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleUnits.length ? (
-                    visibleUnits.map((unit) => {
-                      const latestPlan = plans
-                        .filter((plan) => plan.company === unit.name && plan.type === unit.group)
-                        .sort((a, b) => (b.entryDate ?? b.invoiceDate).localeCompare(a.entryDate ?? a.invoiceDate))[0];
-                      return <tr key={unit.id}>
+                  {visiblePlanRecords.length ? (
+                    visiblePlanRecords.map((plan) => {
+                      const unit = units.find((item) => item.group === plan.type && item.name === plan.company);
+                      const paid = planStatus(plan.amount, plan.paid) === "ÖDENDİ";
+                      return <tr key={plan.id}>
                         <td>
                           <button
                             className="mini red"
-                            onClick={() =>
-                              setUnits(
-                                units.filter((item) => item.id !== unit.id),
-                              )
-                            }
+                            disabled={plan.paid > 0}
+                            title={plan.paid > 0 ? "Ödeme hareketi bulunan plan kasa çıkışından silinmelidir." : "Borç planını sil"}
+                            onClick={() => setPlans(plans.filter((item) => item.id !== plan.id))}
                           >
                             Sil
                           </button>
@@ -3021,8 +3025,9 @@ function Planning({
                           <button
                             className="mini blue"
                             onClick={() => {
-                              setEditingUnit(unit);
-                              setUnitShow(true);
+                              setEditingPlan(plan);
+                              setPlanCompany(plan.company);
+                              setPlanShow(true);
                             }}
                           >
                             Güncelle
@@ -3031,26 +3036,22 @@ function Planning({
                         <td>
                           <button
                             className="mini plan-unit"
-                            onClick={() => {
-                              setFirm(unit.name);
-                              setPlanCompany(unit.name);
-                              setEditingPlan(null);
-                              setPlanShow(true);
-                            }}
+                            disabled={paid || plan.amount <= 0}
+                            onClick={() => openPay(plan)}
                           >
-                            Bu Kayıt İçin Borç Planı
+                            {paid ? "Ödendi" : "Ödeme Yap"}
                           </button>
                         </td>
-                        <td>{unit.group}</td>
-                        <td>{latestPlan ? latestPlan.planType ?? (latestPlan.type === "PARTNER" ? inferPartnerPlanType(latestPlan.group) : latestPlan.company) : "—"}</td>
-                        <td>{latestPlan?.group ?? "—"}</td>
-                        <td>{unit.branch}</td>
-                        <td>{unit.name}</td>
-                        <td>{latestPlan ? fmt(latestPlan.amount, latestPlan.currency) : "—"}</td>
-                        <td>{latestPlan ? formatDate(latestPlan.due) : "—"}</td>
-                        <td>{latestPlan ? formatDate(latestPlan.entryDate ?? latestPlan.invoiceDate) : "—"}</td>
+                        <td>{plan.type}</td>
+                        <td>{plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)}</td>
+                        <td>{plan.group}</td>
+                        <td>{unit?.branch ?? branch}</td>
+                        <td>{plan.company}</td>
+                        <td>{fmt(plan.amount, plan.currency)}</td>
+                        <td>{formatDate(plan.due)}</td>
+                        <td>{formatDate(plan.entryDate ?? plan.invoiceDate)}</td>
                         <td>
-                          <span className="active-status">{unit.status}</span>
+                          <span className="active-status">{unit?.status ?? "AKTİF"}</span>
                         </td>
                       </tr>;
                     })
@@ -3065,7 +3066,7 @@ function Planning({
               </table>
             </div>
             <small className="unit-count">
-              {visibleUnits.length} kayıt gösteriliyor.
+              {visiblePlanRecords.length} kayıt gösteriliyor.
             </small>
           </div>
         </div>
