@@ -1264,13 +1264,14 @@ export default function Home() {
           units={units}
           currentUser={currentUser}
           close={() => setPaying(null)}
-          pay={(amount, account, note) => {
+          pay={(amount, account, note, planType) => {
             const activePlan = paying.plan;
             if (paying.correction) {
               const correctedPaid = Math.min(amount, activePlan.amount);
               if (correctedPaid <= 0) return;
               setPlans(plans.map((plan) => plan.id === activePlan.id ? {
                 ...plan,
+                planType,
                 paid: correctedPaid,
                 account,
                 lastPaidDate: today,
@@ -1302,6 +1303,7 @@ export default function Home() {
                 p.id === activePlan.id
                   ? {
                       ...p,
+                      planType,
                       paid: p.paid + paidAmount,
                       account,
                       lastPaidDate: today,
@@ -3980,12 +3982,13 @@ function Payment({
   units: PaymentUnit[];
   currentUser: string;
   close: () => void;
-  pay: (n: number, a: string, note: string) => void;
+  pay: (n: number, a: string, note: string, planType: string) => void;
 }) {
   const remaining = Math.max(0, plan.amount - plan.paid);
   const maximumAmount = correction ? plan.amount : remaining;
   const [amount, setAmount] = useState(correction ? plan.paid : remaining),
     [account, setAccount] = useState(accounts.some((item) => item.name === plan.account && item.currency === currencyCode(plan.currency)) ? plan.account ?? "--Seçiniz--" : "--Seçiniz--"),
+    [selectedPlanType, setSelectedPlanType] = useState(plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)),
     [note, setNote] = useState(""),
     [error, setError] = useState(""),
     [showBalanceWarning, setShowBalanceWarning] = useState(false);
@@ -4005,6 +4008,12 @@ function Payment({
   const partner = partnerCatalog.find((item) => item.name === plan.company);
   const outgoingCountry = paymentUnit?.country || partner?.country || "—";
   const outgoingRegion = paymentUnit?.region || partner?.region || "—";
+  const paidGroup = plan.type === "CARİ" ? "CARİ ÖDEME" : `${plan.type} ÖDEMESİ`;
+  const planTypeOptions = plan.type === "CARİ"
+    ? Array.from(new Set(units.filter((unit) => unit.group === "CARİ" && unit.status === "AKTİF").map((unit) => unit.name)))
+    : plan.type === "PARTNER"
+      ? partnerPlanTypes
+      : planningGroupTypes.PERSONEL;
   const submitPayment = () => {
     if (account === "--Seçiniz--") {
       setError("Ödeme gönderilecek kasa veya banka hesabını seçiniz.");
@@ -4021,7 +4030,7 @@ function Payment({
       return;
     }
     setError("");
-    pay(amount, account, note);
+    pay(amount, account, note, selectedPlanType);
   };
   return (
     <Modal title={correction ? "ÖDEME GÜNCELLEME FORMU" : "ÖDEME FORMU"} close={close} className="payment-modal">
@@ -4055,13 +4064,17 @@ function Payment({
             <input value={formatDate(today)} readOnly />
           </Field>
           <Field l="ÖDENEN GRUP">
-            <input value="PARTNER ÖDEMESİ" readOnly />
+            <input value={paidGroup} readOnly />
           </Field>
           <Field l="PLANLANAN GRUP">
             <input value={plan.type} readOnly />
           </Field>
           <Field l="PLANLANAN TÜR">
-            <input value={plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)} readOnly />
+            <Select
+              v={selectedPlanType}
+              set={setSelectedPlanType}
+              o={planTypeOptions.includes(selectedPlanType) ? planTypeOptions : [selectedPlanType, ...planTypeOptions]}
+            />
           </Field>
           <Field l="GRUP">
             <input value={plan.group} readOnly />
@@ -4116,7 +4129,7 @@ function Payment({
         </div>
         <div>
           <button type="button" onClick={() => setShowBalanceWarning(false)}>Hayır</button>
-          <button type="button" className="confirm" onClick={() => { setShowBalanceWarning(false); setError(""); pay(amount, account, note); }}>Evet, devam et</button>
+          <button type="button" className="confirm" onClick={() => { setShowBalanceWarning(false); setError(""); pay(amount, account, note, selectedPlanType); }}>Evet, devam et</button>
         </div>
       </div> : null}
       {error ? <div className="payment-error">{error}</div> : null}
