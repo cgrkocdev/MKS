@@ -7,7 +7,7 @@ import { formatDate, TurkishDateInput } from "./date";
 export const reportTitles = {
   "report-in": "Kasa Giriş Raporu",
   "report-out": "Kasa Çıkış Raporu",
-  "report-firm": "Firma Takip Raporu",
+  "report-firm": "Firma Detay Raporu",
   "report-company": "Ödeme Planı Takip Raporu",
   "report-company-month": "Ödeme Planı (AY) Raporu",
   "report-installments": "Aylık Taksit Raporu",
@@ -45,7 +45,7 @@ export default function Reports({ type, rows, plans, units }: { type: ReportPage
   const entityLabel = personnelReport ? "PERSONEL" : "FİRMA / PARTNER";
   const initialFilters: Filters = {
     ...blank,
-    group: type === "report-firm" || type.includes("donation") ? "PARTNER" : type === "report-staff" || type === "report-salary-month" ? "PERSONEL" : "",
+    group: type === "report-firm" ? "CARİ" : type.includes("donation") ? "PARTNER" : type === "report-staff" || type === "report-salary-month" ? "PERSONEL" : "",
     planType: type === "report-salary-month" ? "MAAŞ" : "",
     unpaid: type === "report-donation",
   };
@@ -61,16 +61,16 @@ export default function Reports({ type, rows, plans, units }: { type: ReportPage
     ? row.kind ? row.kind === "cash-in" : row.movement !== "ÇIKIŞ" && row.movement !== "VİRMAN"
     : row.kind === "cash-out" || row.movement === "ÇIKIŞ").map((row) => {
     const plan = plans.find((plan) => plan.id === row.planId);
-    const unit = plan ? unitOf(plan.company, plan.type) : undefined;
+    const unit = plan ? unitOf(plan.company, plan.type === "CARİ" ? "CARİ_FİRMA" : plan.type) : undefined;
     return { id: `cash-${row.id}`, company: plan?.company ?? row.debtName ?? row.account, country: unit?.country ?? "", region: unit?.region ?? "", group: plan?.type ?? row.movementType ?? row.movement, type: plan?.planType ?? plan?.company ?? row.payment, project: plan?.group ?? row.movement, account: row.account, date: row.date, paymentDate: row.date, year: row.date.slice(0, 4), month: months[Number(row.date.slice(5, 7)) - 1], currency: code(row.currency), order: plan?.order ?? "", amount: row.amount, paid: row.amount, remaining: 0, note: row.note, paymentStatus: plan ? (plan.amount > 0 && plan.paid >= plan.amount ? "ÖDENDİ" : plan.paid > 0 ? "KISMİ" : "ÖDENMEDİ") : "ÖDENDİ" };
   }) : plans.map((plan) => {
-    const unit = unitOf(plan.company, plan.type);
+    const unit = unitOf(plan.company, plan.type === "CARİ" ? "CARİ_FİRMA" : plan.type);
     const paymentDate = rows.filter((row) => row.planId === plan.id).map((row) => row.date).sort().at(-1) ?? plan.lastPaidDate ?? "";
     return { id: `plan-${plan.id}`, company: plan.company, country: unit?.country ?? "", region: unit?.region ?? "", group: plan.type, type: plan.planType ?? plan.company, project: plan.group, account: plan.account ?? "", date: plan.entryDate ?? plan.due, paymentDate, year: plan.year, month: plan.month, currency: code(plan.currency), order: plan.order, amount: plan.amount, paid: plan.paid, remaining: Math.max(0, plan.amount - plan.paid), note: plan.description ?? "" };
   }).filter((item) =>
     (type !== "report-staff" || item.group === "PERSONEL") &&
     (type !== "report-salary-month" || item.group === "PERSONEL" && item.type === "MAAŞ") &&
-    (type !== "report-firm" || item.group === "PARTNER") &&
+    (type !== "report-firm" || item.group === "CARİ") &&
     (!type.includes("donation") || item.group === "PARTNER") &&
     (type !== "report-installments" || item.group !== "PERSONEL")
   );
@@ -120,7 +120,8 @@ export default function Reports({ type, rows, plans, units }: { type: ReportPage
     const available = items.filter((item) => key !== "region" || !draft.country || item.country === draft.country).map((item) => item[key]);
     if (key === "group") {
       if (type === "report-staff" || type === "report-salary-month") return ["PERSONEL"];
-      if (type === "report-firm" || type.includes("donation")) return ["PARTNER"];
+      if (type === "report-firm") return ["CARİ"];
+      if (type.includes("donation")) return ["PARTNER"];
       if (type === "report-installments") return ["PARTNER", "CARİ"];
       const visibleGroups = type === "report-in"
         ? available.filter((group) => group !== "DOLAR" && group !== "EURO")
@@ -131,6 +132,7 @@ export default function Reports({ type, rows, plans, units }: { type: ReportPage
     if (key === "company" && draft.group === "PARTNER") {
       return unique(units.filter((unit) => unit.group === "PARTNER" && partnerNames.includes(unit.name) && (!draft.country || unit.country === draft.country)).map((unit) => unit.name));
     }
+    if (key === "company" && draft.group === "CARİ") return unique(items.filter((item) => item.group === "CARİ").map((item) => item.company));
     if (key === "year") return unique([...available, String(new Date().getFullYear())]);
     return unique(available);
   };

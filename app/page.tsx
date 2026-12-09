@@ -291,7 +291,7 @@ export const planningGroupTypes: Record<string, string[]> = {
 };
 export const planningGroups = Object.keys(planningGroupTypes);
 const normalizePlanningGroup = (group: string) =>
-  group === "PARTNER" ? "PARTNER" : group === "PERSONEL" || group === "PERSONEL GİDERLERİ" ? "PERSONEL" : "CARİ";
+  group === "CARİ_FİRMA" ? "CARİ_FİRMA" : group === "PARTNER" ? "PARTNER" : group === "PERSONEL" || group === "PERSONEL GİDERLERİ" ? "PERSONEL" : "CARİ";
 const normalizePlan = (plan: Plan): Plan => ({ ...plan, type: normalizePlanningGroup(plan.type) });
 export const partnerPlanTypeGroups: Record<string, string[]> = {
   "FİTRE - FİDYE - YEMİN KEFARETİ": ["FİDYE", "FİTRE", "YEMİN KEFARETİ"],
@@ -336,7 +336,11 @@ const legacyPartnerGroups: Record<string, { planType: string; group: string }> =
 };
 const planningTypeNames = Object.values(planningGroupTypes).flat();
 const currentExpenseNames = (units: PaymentUnit[]) => Array.from(new Set(units
-  .filter((unit) => normalizePlanningGroup(unit.group) === "CARİ" && unit.status === "AKTİF")
+  .filter((unit) => unit.group === "CARİ" && unit.status === "AKTİF")
+  .map((unit) => unit.name)))
+  .sort((a, b) => a.localeCompare(b, "tr-TR"));
+const currentCompanyNames = (units: PaymentUnit[]) => Array.from(new Set(units
+  .filter((unit) => unit.group === "CARİ_FİRMA" && unit.status === "AKTİF")
   .map((unit) => unit.name)))
   .sort((a, b) => a.localeCompare(b, "tr-TR"));
 const partnerNameAliases: Record<string, string> = {
@@ -1289,7 +1293,7 @@ export default function Home() {
           close={() => setPaying(null)}
           pay={(amount, account, note, planType) => {
             const activePlan = paying.plan;
-            const updatedCompany = activePlan.type === "CARİ" ? planType : activePlan.company;
+            const updatedCompany = activePlan.company;
             const updatedGroup = activePlan.type === "CARİ" ? planType : activePlan.group;
             if (paying.correction) {
               const correctedPaid = Math.min(amount, activePlan.amount);
@@ -1877,11 +1881,11 @@ function CashOut({ plans, rows, units, openPay, deletePlan }: { plans: Plan[]; r
   ].filter(Boolean))).sort((a, b) => a.localeCompare(b, "tr-TR"));
   const groupCompanies = Array.from(new Set([
     ...units
-      .filter((unit) => (query.group === "TÜMÜ" || cashOutCategory(unit.group) === query.group) && (query.country === "TÜMÜ" || unit.country === query.country))
+      .filter((unit) => (query.group === "TÜMÜ" || cashOutCategory(unit.group) === query.group) && unit.group !== "CARİ" && (query.country === "TÜMÜ" || unit.country === query.country))
       .map((unit) => unit.name),
     ...plans
       .filter((plan) => {
-        const unit = units.find((item) => item.name === plan.company && item.group === plan.type);
+        const unit = units.find((item) => item.name === plan.company && item.group === (plan.type === "CARİ" ? "CARİ_FİRMA" : plan.type));
         return (query.group === "TÜMÜ" || cashOutCategory(plan.type) === query.group) && (query.country === "TÜMÜ" || unit?.country === query.country);
       })
       .map((plan) => plan.company),
@@ -1917,7 +1921,7 @@ function CashOut({ plans, rows, units, openPay, deletePlan }: { plans: Plan[]; r
       status,
       plan.description,
     ].join(" "));
-    const unit = units.find((item) => item.name === plan.company && item.group === plan.type);
+    const unit = units.find((item) => item.name === plan.company && item.group === (plan.type === "CARİ" ? "CARİ_FİRMA" : plan.type));
     return (query.group === "TÜMÜ" || cashOutCategory(plan.type) === query.group)
       && (query.country === "TÜMÜ" || unit?.country === query.country)
       && (query.planType === "TÜMÜ" || (plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)) === query.planType)
@@ -2835,6 +2839,7 @@ function Planning({
   const [unitStatus, setUnitStatus] = useState("TÜMÜ");
   const [unitSearch, setUnitSearch] = useState("");
   const [firm, setFirm] = useState("BERR GLOBAL");
+  const [cariCompany, setCariCompany] = useState("");
   const [yearFilter, setYearFilter] = useState("--Seçiniz--");
   const [monthFilter, setMonthFilter] = useState("--Seçiniz--");
   const [currencyFilter, setCurrencyFilter] = useState("--Seçiniz--");
@@ -2851,6 +2856,7 @@ function Planning({
     : plannedGroup === "CARİ"
       ? currentExpenseNames(units)
       : planningGroupTypes[plannedGroup] ?? [];
+  const cariCompanies = currentCompanyNames(units);
   const visibleUnits = units.filter(
     (unit) =>
       unit.group === plannedGroup &&
@@ -2861,16 +2867,18 @@ function Planning({
         .toLocaleLowerCase("tr-TR")
         .includes(unitSearch.toLocaleLowerCase("tr-TR")),
   );
-  const visibleUnitKeys = new Set(visibleUnits.map((unit) => `${unit.group}:${unit.name}`));
   const visiblePlanRecords = plans
-    .filter((plan) => visibleUnitKeys.has(`${plan.type}:${plan.company}`))
+    .filter((plan) => plan.type === plannedGroup)
+    .filter((plan) => plannedGroup === "CARİ"
+      ? (plannedType === "TÜMÜ" || (plan.planType ?? plan.group) === plannedType) && (!cariCompany || plan.company === cariCompany)
+      : plannedType === "TÜMÜ" || plan.company === plannedType)
     .filter((plan) => `${plan.company} ${plan.planType ?? ""} ${plan.group} ${plan.amount} ${plan.description ?? ""}`
       .toLocaleLowerCase("tr-TR")
       .includes(unitSearch.toLocaleLowerCase("tr-TR")))
     .sort((a, b) => (b.entryDate ?? b.invoiceDate).localeCompare(a.entryDate ?? a.invoiceDate) || b.id - a.id);
   const filtered = plans.filter(
     (plan) =>
-      plan.company === firm &&
+      plan.company === (plannedGroup === "CARİ" ? cariCompany : firm) &&
       (planTypeFilter === "--Seçiniz--" || (plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)) === planTypeFilter) &&
       (subgroupFilter === "--Seçiniz--" || plan.group === subgroupFilter) &&
       (yearFilter === "--Seçiniz--" || plan.year === yearFilter) &&
@@ -2943,6 +2951,7 @@ function Planning({
                     ? units.filter((unit) => unit.group === "PERSONEL").map((unit) => unit.name)
                     : group === "CARİ" ? currentExpenseNames(units) : planningGroupTypes[group] ?? [];
                   setFirm(nextNames[0] ?? "");
+                  if (group === "CARİ") setCariCompany(cariCompanies[0] ?? "");
                   setPlanTypeFilter("--Seçiniz--");
                   setSubgroupFilter("--Seçiniz--");
                   setSelectedPlans([]);
@@ -2950,6 +2959,9 @@ function Planning({
                 o={planningGroups}
               />
             </Field>
+            {plannedGroup === "CARİ" ? <Field l="FİRMA">
+              <Select v={cariCompany} set={setCariCompany} o={cariCompanies.length ? cariCompanies : ["AYARLARDAN FİRMA EKLEYİN"]} disabled={!cariCompanies.length} />
+            </Field> : null}
             <Field l={plannedGroup === "PARTNER" ? "FİRMA / PARTNER" : plannedGroup === "PERSONEL" ? "PERSONEL" : "GİDER KALEMİ"}>
               <Select
                 v={plannedType}
@@ -3008,7 +3020,7 @@ function Planning({
                 <tbody>
                   {visiblePlanRecords.length ? (
                     visiblePlanRecords.map((plan) => {
-                      const unit = units.find((item) => item.group === plan.type && item.name === plan.company);
+                      const unit = units.find((item) => item.group === (plan.type === "CARİ" ? "CARİ_FİRMA" : plan.type) && item.name === plan.company);
                       const paid = planStatus(plan.amount, plan.paid) === "ÖDENDİ";
                       return <tr key={plan.id}>
                         <td>
@@ -3099,14 +3111,18 @@ function Planning({
             className="add"
             onClick={() => {
               setEditingPlan(null);
-              setPlanCompany(firm);
+              setPlanCompany(plannedGroup === "CARİ" ? cariCompany : firm);
               setPlanShow(true);
             }}
           >
             <Plus /> BORÇ PLANI
           </button>
           <Field l="PLANLAMA YAPILAN FİRMA">
-            <Select v={firm} set={setFirm} o={companies} />
+            <Select
+              v={plannedGroup === "CARİ" ? cariCompany : firm}
+              set={plannedGroup === "CARİ" ? setCariCompany : setFirm}
+              o={plannedGroup === "CARİ" ? cariCompanies : companies}
+            />
           </Field>
           <Field l="PLANLANAN TÜR">
             <Select
@@ -3303,9 +3319,10 @@ function Planning({
       </section>
       {planShow && (
         <PlanModal
-          companies={companies}
+          companies={plannedGroup === "CARİ" ? cariCompanies : companies}
+          expenseTypes={currentExpenseNames(units)}
           initial={editingPlan ?? undefined}
-          defaultCompany={planCompany ?? firm}
+          defaultCompany={planCompany ?? (plannedGroup === "CARİ" ? cariCompany : firm)}
           defaultPaymentGroup={plannedGroup}
           close={() => {
             setPlanShow(false);
@@ -3318,7 +3335,8 @@ function Planning({
       {unitShow && (
         <PaymentUnitModal
           defaultGroup={plannedGroup}
-          defaultName={plannedType !== "TÜMÜ" ? plannedType : firm}
+          defaultName={plannedGroup === "CARİ" ? cariCompany : plannedType !== "TÜMÜ" ? plannedType : firm}
+          defaultPlanType={plannedGroup === "CARİ" && plannedType !== "TÜMÜ" ? plannedType : undefined}
           defaultScope="Kampüs"
           initial={editingUnit ?? undefined}
           initialPlan={editingUnit
@@ -3333,16 +3351,17 @@ function Planning({
             setEditingUnit(null);
           }}
           save={(unit, plan, planId) => {
+            const storedUnit = unit.group === "CARİ" ? { ...unit, group: "CARİ_FİRMA" } : unit;
             if (editingUnit) {
               setUnits(
                 units.map((item) =>
                   item.id === editingUnit.id
-                    ? { ...unit, id: editingUnit.id }
+                    ? { ...storedUnit, id: editingUnit.id }
                     : item,
                 ),
               );
-            } else if (!units.some((item) => item.group === unit.group && item.name === unit.name)) {
-              setUnits([{ ...unit, id: createNumericId() }, ...units]);
+            } else if (!units.some((item) => item.group === storedUnit.group && item.name === storedUnit.name)) {
+              setUnits([{ ...storedUnit, id: createNumericId() }, ...units]);
             }
             if (plan) {
               const planEntries = Array.isArray(plan) ? plan : [plan];
@@ -3364,6 +3383,7 @@ function Planning({
               setShowPlanArchive(true);
             }
             setFirm(unit.name);
+            if (unit.group === "CARİ") setCariCompany(unit.name);
             setPlannedGroup(unit.group);
             setUnitShow(false);
             setEditingUnit(null);
@@ -3379,6 +3399,7 @@ function PaymentUnitModal({
   save,
   defaultGroup,
   defaultName,
+  defaultPlanType,
   defaultScope,
   initial,
   initialPlan,
@@ -3389,6 +3410,7 @@ function PaymentUnitModal({
   save: (unit: Omit<PaymentUnit, "id">, plan?: PlanInput | PlanInput[], planId?: number) => void;
   defaultGroup: string;
   defaultName: string;
+  defaultPlanType?: string;
   defaultScope: PaymentUnit["scope"];
   initial?: PaymentUnit;
   initialPlan?: Plan;
@@ -3421,8 +3443,8 @@ function PaymentUnitModal({
   const [planForm, setPlanForm] = useState({
     amount: startingPlan ? String(startingPlan.unitPrice ?? startingPlan.amount / Math.max(1, startingPlan.quantity ?? 1)) : defaultGroup === "PERSONEL" && defaultPersonnelUnit?.monthlySalary ? String(defaultPersonnelUnit.monthlySalary) : "",
     quantity: startingPlan?.quantity ?? 1,
-    planType: startingPlan?.planType ?? (form.group === "PARTNER" ? partnerPlanTypes[0] : form.group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : ""),
-    group: startingPlan?.group ?? (form.group === "PARTNER" ? partnerPlanTypeGroups[partnerPlanTypes[0]][0] : form.group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : ""),
+    planType: startingPlan?.planType ?? (form.group === "PARTNER" ? partnerPlanTypes[0] : form.group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : defaultPlanType ?? currentExpenseNames(units)[0] ?? ""),
+    group: startingPlan?.group ?? (form.group === "PARTNER" ? partnerPlanTypeGroups[partnerPlanTypes[0]][0] : form.group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : defaultPlanType ?? currentExpenseNames(units)[0] ?? ""),
     currency: form.group === "PERSONEL" ? "TRY" : startingPlan?.currency ?? "TRY",
     invoiceDate: startingPlan?.invoiceDate ?? today,
     entryDate: startingPlan?.entryDate ?? startingPlan?.invoiceDate ?? today,
@@ -3447,7 +3469,8 @@ function PaymentUnitModal({
     .map((unit) => unit.name)))
     .sort((a, b) => a.localeCompare(b, "tr-TR"));
   const expenseOptions = currentExpenseNames(units);
-  const namesForGroup = (group: string) => group === "CARİ" ? expenseOptions : planningGroupTypes[group] ?? [];
+  const companyOptions = currentCompanyNames(units);
+  const namesForGroup = (group: string) => group === "CARİ" ? companyOptions : planningGroupTypes[group] ?? [];
   const personnelYears = Array.from(new Set([
     String(new Date().getFullYear() - 1),
     String(new Date().getFullYear()),
@@ -3484,7 +3507,11 @@ function PaymentUnitModal({
     : undefined;
   const submit = () => {
     if (!form.name.trim() || form.name === "--Seçiniz--" || (form.group !== "PERSONEL" && !namesForGroup(form.group).includes(form.name))) {
-      setError(form.group === "PERSONEL" ? "Mevcut personellerden birini seçiniz." : "Planlanan türü seçiniz.");
+      setError(form.group === "PERSONEL" ? "Mevcut personellerden birini seçiniz." : form.group === "CARİ" ? "Ayarlarda tanımlı bir firma seçiniz." : "Planlanan türü seçiniz.");
+      return;
+    }
+    if (form.group === "CARİ" && !expenseOptions.includes(planForm.planType)) {
+      setError("Gider kalemini seçiniz.");
       return;
     }
     const unitPrice = Number(planForm.amount);
@@ -3515,8 +3542,8 @@ function PaymentUnitModal({
     const basePlan: PlanInput = {
       company: form.name,
       type: form.group,
-      planType: form.group === "PARTNER" ? planForm.planType : form.group === "PERSONEL" ? planForm.planType : form.name,
-      group: form.group === "PARTNER" ? planForm.group : form.group === "PERSONEL" ? planForm.planType : form.name,
+      planType: form.group === "PARTNER" ? planForm.planType : form.group === "PERSONEL" ? planForm.planType : planForm.planType,
+      group: form.group === "PARTNER" ? planForm.group : form.group === "PERSONEL" ? planForm.planType : planForm.planType,
       invoiceDate: sourcePlan?.invoiceDate ?? today,
       entryDate: sourcePlan?.entryDate ?? today,
       due: planForm.due,
@@ -3572,8 +3599,8 @@ function PaymentUnitModal({
               });
               setPlanForm({
                 ...planForm,
-                planType: group === "PARTNER" ? partnerPlanTypes[0] : group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : "",
-                group: group === "PARTNER" ? partnerPlanTypeGroups[partnerPlanTypes[0]][0] : group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : "",
+                planType: group === "PARTNER" ? partnerPlanTypes[0] : group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : expenseOptions[0] ?? "",
+                group: group === "PARTNER" ? partnerPlanTypeGroups[partnerPlanTypes[0]][0] : group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : expenseOptions[0] ?? "",
                 currency: group === "PERSONEL" ? "TRY" : planForm.currency,
               });
             }}
@@ -3612,7 +3639,7 @@ function PaymentUnitModal({
             o={["--Seçiniz--", ...countryRegions]}
           />
         </Field> : null}
-        <Field l={form.group === "PARTNER" ? "FİRMA - (PARTNER) ADI" : form.group === "PERSONEL" ? "PERSONEL ADI" : "PLANLANAN TÜR"}>
+        <Field l={form.group === "PARTNER" ? "FİRMA - (PARTNER) ADI" : form.group === "PERSONEL" ? "PERSONEL ADI" : "FİRMA ADI"}>
           {form.group === "PERSONEL" ? <Select
             v={form.name || "--Seçiniz--"}
             set={(name) => {
@@ -3637,6 +3664,13 @@ function PaymentUnitModal({
               : namesForGroup(form.group)}
           />}
         </Field>
+        {form.group === "CARİ" ? <Field l="GİDER KALEMİ">
+          <Select
+            v={planForm.planType}
+            set={(planType) => setPlanForm({ ...planForm, planType, group: planType })}
+            o={expenseOptions}
+          />
+        </Field> : null}
         {form.group === "PARTNER" ? <Field l="PLANLANAN TÜR">
           <Select
             v={planForm.planType}
@@ -3773,6 +3807,7 @@ function PlanModal({
   close,
   save,
   companies,
+  expenseTypes,
   initial,
   defaultCompany,
   defaultPaymentGroup,
@@ -3780,6 +3815,7 @@ function PlanModal({
   close: () => void;
   save: (p: PlanInput) => void;
   companies: string[];
+  expenseTypes: string[];
   initial?: Plan;
   defaultCompany: string;
   defaultPaymentGroup: string;
@@ -3798,8 +3834,8 @@ function PlanModal({
         ? defaultCompany
         : availableTypes[0] ?? "",
     type: initialPlanningGroup,
-    planType: initial?.planType ?? (initialPlanningGroup === "PARTNER" ? inferPartnerPlanType(initial?.group ?? "") : initialPlanningGroup === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : initial?.company ?? availableTypes[0] ?? ""),
-    group: initial?.group ?? (initialPlanningGroup === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : "GENEL"),
+    planType: initial?.planType ?? (initialPlanningGroup === "PARTNER" ? inferPartnerPlanType(initial?.group ?? "") : initialPlanningGroup === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : expenseTypes[0] ?? ""),
+    group: initial?.group ?? (initialPlanningGroup === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : initialPlanningGroup === "CARİ" ? expenseTypes[0] ?? "" : "GENEL"),
     invoiceDate: initial?.invoiceDate ?? today,
     entryDate: initial?.entryDate ?? initial?.invoiceDate ?? today,
     due: initial?.due ?? today,
@@ -3858,8 +3894,8 @@ function PlanModal({
                 ...f,
                 type: group,
                 company: group === "PARTNER" ? planningGroupTypes.PARTNER[0] ?? "" : companies[0] ?? "",
-                planType: group === "PARTNER" ? partnerPlanTypes[0] : group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : companies[0] ?? "",
-                group: group === "PARTNER" ? partnerPlanTypeGroups[partnerPlanTypes[0]][0] : group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : companies[0] ?? "GENEL",
+                planType: group === "PARTNER" ? partnerPlanTypes[0] : group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : expenseTypes[0] ?? "",
+                group: group === "PARTNER" ? partnerPlanTypeGroups[partnerPlanTypes[0]][0] : group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : expenseTypes[0] ?? "",
                 currency: group === "PERSONEL" ? "TRY" : f.currency,
               })
             }
@@ -3887,10 +3923,13 @@ function PlanModal({
             o={planningGroupTypes.PERSONEL}
           />
         </Field> : null}
-        <Field l={f.type === "PARTNER" ? "PARTNER FİRMA" : f.type === "PERSONEL" ? "PERSONEL ADI" : "PLANLANAN TÜR"}>
+        {f.type === "CARİ" ? <Field l="GİDER KALEMİ">
+          <Select v={f.planType} set={(planType) => setF({ ...f, planType, group: planType })} o={expenseTypes} />
+        </Field> : null}
+        <Field l={f.type === "PARTNER" ? "PARTNER FİRMA" : f.type === "PERSONEL" ? "PERSONEL ADI" : "FİRMA ADI"}>
           <Select
             v={f.company}
-            set={(v) => setF({ ...f, company: v, group: f.type === "PARTNER" ? f.group : f.type === "PERSONEL" ? f.planType : v })}
+            set={(v) => setF({ ...f, company: v, group: f.type === "PARTNER" ? f.group : f.type === "PERSONEL" ? f.planType : f.group })}
             o={f.type === "PARTNER" ? planningGroupTypes.PARTNER : companies}
           />
         </Field>
@@ -4038,7 +4077,7 @@ function Payment({
     ? transactions.filter((transaction) => transaction.account === account).reduce((sum, transaction) => sum + transaction.amount, 0)
     : 0;
   const projectedBalance = currentBalance + existingOnSelectedAccount - amount;
-  const paymentUnit = units.find((unit) => unit.name === plan.company && unit.group === plan.type);
+  const paymentUnit = units.find((unit) => unit.name === plan.company && unit.group === (plan.type === "CARİ" ? "CARİ_FİRMA" : plan.type));
   const partner = partnerCatalog.find((item) => item.name === plan.company);
   const outgoingCountry = paymentUnit?.country || partner?.country || "—";
   const outgoingRegion = paymentUnit?.region || partner?.region || "—";
@@ -4200,6 +4239,7 @@ function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: 
   const [form, setForm] = useState(emptyUserForm);
   const [message, setMessage] = useState("");
   const [expenseName, setExpenseName] = useState("");
+  const [companyName, setCompanyName] = useState("");
   const emptyPersonnel = () => ({ id: 0, name: "", title: "", tcNumber: "", sgkNumber: "", iban: "", hireDate: "", workDays: "30", monthlySalary: "", sgkEmployeeRate: "14", unemploymentEmployeeRate: "1", incomeTaxRate: "15", stampTaxRate: "0.759", sgkEmployerRate: "15.5", unemploymentEmployerRate: "2", year: String(new Date().getFullYear()), month: months[new Date().getMonth()], due: today });
   const [personnel, setPersonnel] = useState(emptyPersonnel);
   const load = useCallback(async () => {
@@ -4244,7 +4284,7 @@ function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: 
     event.preventDefault();
     const name = expenseName.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR");
     if (!name) { setMessage("Gider kalemi adı zorunludur."); return; }
-    if (units.some((unit) => normalizePlanningGroup(unit.group) === "CARİ" && unit.name.toLocaleUpperCase("tr-TR") === name)) {
+    if (units.some((unit) => unit.group === "CARİ" && unit.name.toLocaleUpperCase("tr-TR") === name)) {
       setMessage("Bu cari gider kalemi zaten kayıtlı.");
       return;
     }
@@ -4262,6 +4302,24 @@ function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: 
     setUnits(units.filter((item) => item.id !== unit.id));
     setMessage(`${unit.name} gider kalemi silindi.`);
   };
+  const saveCompany = (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = companyName.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR");
+    if (!name) { setMessage("Firma adı zorunludur."); return; }
+    if (units.some((unit) => unit.group === "CARİ_FİRMA" && unit.name.toLocaleUpperCase("tr-TR") === name)) {
+      setMessage("Bu firma zaten kayıtlı.");
+      return;
+    }
+    setUnits([...units, { id: createNumericId(), scope: "Genel", group: "CARİ_FİRMA", name, branch, country: "TÜRKİYE", region: "", phone: "", status: "AKTİF" }]);
+    setCompanyName("");
+    setMessage(`${name} firması eklendi.`);
+  };
+  const removeCompany = (unit: PaymentUnit) => {
+    const usage = plans.filter((plan) => plan.type === "CARİ" && plan.company === unit.name).length;
+    if (usage) { setMessage(`${unit.name} ${usage} planda kullanıldığı için silinemez.`); return; }
+    setUnits(units.filter((item) => item.id !== unit.id));
+    setMessage(`${unit.name} firması silindi.`);
+  };
   return <section className="user-settings">
     {view === "settings-users" ? <>
     <div className="section-heading"><span>AYARLAR</span><h2>Giriş yapan kullanıcılar</h2><p>Kullanıcı adı ve şifreyle sisteme girecek kişileri tanımlayın.</p></div>
@@ -4278,13 +4336,19 @@ function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: 
     <table className="records settings-table"><thead><tr><th>AD SOYAD</th><th>KULLANICI ADI</th><th>YETKİ</th><th>DURUM</th><th>İŞLEM</th></tr></thead><tbody>{users.map((user) => <tr key={user.id}><td>{user.displayName}</td><td>{user.username}</td><td>{user.role === "admin" ? "YÖNETİCİ" : "KULLANICI"}</td><td>{user.active ? "AKTİF" : "PASİF"}</td><td><button className="mini" type="button" onClick={() => setForm({ id: user.id, displayName: user.displayName, username: user.username, password: "", role: user.role, active: user.active })}>Düzenle</button> <button className="mini red" type="button" onClick={() => void remove(user.id)}>Sil</button></td></tr>)}</tbody></table>
     </> : null}
     {view === "settings-expenses" ? <>
-    <div className="section-heading"><span>PLANLAMA AYARLARI</span><h2>Cari gider kalemleri</h2><p>Planlama ekranındaki Cari / Gider Kalemi listesini yönetin. Kullanılan kalemler, geçmiş kayıtların bozulmaması için silinemez.</p></div>
+    <div className="section-heading"><span>PLANLAMA AYARLARI</span><h2>Cari firmalar ve gider kalemleri</h2><p>Ödeme yapılacak firmaları ve bu firmalara bağlanacak gider türlerini ayrı ayrı yönetin.</p></div>
+    <form className="user-form" onSubmit={saveCompany}>
+      <Field l="YENİ FİRMA"><input value={companyName} onChange={(event) => setCompanyName(event.target.value)} placeholder="Örn. Hayat Plaza veya Meyeka Ajans" required /></Field>
+      <button className="add" type="submit"><Plus /> Firma Ekle</button>
+    </form>
+    <table className="records settings-table"><thead><tr><th>FİRMA ADI</th><th>DURUM</th><th>KULLANIM</th><th>İŞLEM</th></tr></thead><tbody>{units.filter((unit) => unit.group === "CARİ_FİRMA").sort((a, b) => a.name.localeCompare(b.name, "tr-TR")).map((unit) => { const usage = plans.filter((plan) => plan.type === "CARİ" && plan.company === unit.name).length; return <tr key={unit.id}><td>{unit.name}</td><td>{unit.status}</td><td>{usage ? `${usage} planda kullanılıyor` : "Kullanılmıyor"}</td><td><button className="mini red" type="button" disabled={usage > 0} title={usage ? "Kullanılan firma silinemez" : "Firmayı sil"} onClick={() => removeCompany(unit)}>Sil</button></td></tr>; })}</tbody></table>
+    <h3>Cari gider kalemleri</h3>
     <form className="user-form" onSubmit={saveExpense}>
       <Field l="YENİ GİDER KALEMİ"><input value={expenseName} onChange={(event) => setExpenseName(event.target.value)} placeholder="Örn. Yazılım aboneliği" required /></Field>
       <button className="add" type="submit"><Plus /> Gider Kalemi Ekle</button>
     </form>
     {message ? <div className="settings-message" role="status">{message}</div> : null}
-    <table className="records settings-table"><thead><tr><th>GİDER KALEMİ</th><th>DURUM</th><th>KULLANIM</th><th>İŞLEM</th></tr></thead><tbody>{units.filter((unit) => normalizePlanningGroup(unit.group) === "CARİ").sort((a, b) => a.name.localeCompare(b.name, "tr-TR")).map((unit) => { const usage = plans.filter((plan) => plan.type === "CARİ" && (plan.company === unit.name || plan.planType === unit.name || plan.group === unit.name)).length; return <tr key={unit.id}><td>{unit.name}</td><td>{unit.status}</td><td>{usage ? `${usage} planda kullanılıyor` : "Kullanılmıyor"}</td><td><button className="mini red" type="button" disabled={usage > 0} title={usage ? "Kullanılan gider kalemi silinemez" : "Gider kalemini sil"} onClick={() => removeExpense(unit)}>Sil</button></td></tr>; })}</tbody></table>
+    <table className="records settings-table"><thead><tr><th>GİDER KALEMİ</th><th>DURUM</th><th>KULLANIM</th><th>İŞLEM</th></tr></thead><tbody>{units.filter((unit) => unit.group === "CARİ").sort((a, b) => a.name.localeCompare(b.name, "tr-TR")).map((unit) => { const usage = plans.filter((plan) => plan.type === "CARİ" && (plan.planType === unit.name || plan.group === unit.name)).length; return <tr key={unit.id}><td>{unit.name}</td><td>{unit.status}</td><td>{usage ? `${usage} planda kullanılıyor` : "Kullanılmıyor"}</td><td><button className="mini red" type="button" disabled={usage > 0} title={usage ? "Kullanılan gider kalemi silinemez" : "Gider kalemini sil"} onClick={() => removeExpense(unit)}>Sil</button></td></tr>; })}</tbody></table>
     </> : null}
     {view === "settings-personnel" ? <>
     <div className="section-heading"><span>PERSONEL AYARLARI</span><h2>Personel ve aylık maaş planı</h2><p>Personeli tanımlayın; seçilen ayın maaş planı otomatik oluşsun. Aynı ay yeniden kaydedilirse maaş zammı mevcut plana uygulanır.</p></div>
