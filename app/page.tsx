@@ -4088,6 +4088,7 @@ function Payment({
     : 0;
   const projectedBalance = currentBalance + existingOnSelectedAccount - amount;
   const paymentUnit = units.find((unit) => unit.name === plan.company && unit.group === (plan.type === "CARİ" ? "CARİ_FİRMA" : plan.type));
+  const plannedRecordDate = plan.entryDate ?? plan.invoiceDate ?? plan.due;
   const outgoingCountry = paymentUnit?.country || "—";
   const outgoingRegion = paymentUnit?.region || "—";
   const paidGroup = plan.type === "CARİ" ? "CARİ ÖDEME" : `${plan.type} ÖDEMESİ`;
@@ -4134,7 +4135,7 @@ function Payment({
             <input value={plan.company} readOnly />
           </Field>
           <Field l="KAYIT TARİHİ">
-            <input value={formatDate(today)} readOnly />
+            <input value={formatDate(plannedRecordDate)} readOnly />
           </Field>
           <Field l="GİDEN ÜLKE">
             <input value={outgoingCountry} readOnly />
