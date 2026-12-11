@@ -336,7 +336,7 @@ export const partnerPlanTypeGroups: Record<string, string[]> = {
 const partnerPlanTypes = Object.keys(partnerPlanTypeGroups);
 const partnerTaxonomyFromUnits = (units: PaymentUnit[]): Record<string, string[]> => {
   const savedTypes = units.filter((unit) => unit.group === "BAĞIŞ_TÜRÜ");
-  if (!savedTypes.length) return partnerPlanTypeGroups;
+  if (!savedTypes.length) return units.some((unit) => unit.group === "BAĞIŞ_AYARLARI") ? {} : partnerPlanTypeGroups;
   const configured = savedTypes.filter((unit) => unit.status === "AKTİF");
   return Object.fromEntries(configured.map((unit) => {
     try {
@@ -770,16 +770,17 @@ const donationTypeUnitsSeed: PaymentUnit[] = Object.entries(partnerPlanTypeGroup
   accountInfo: JSON.stringify(groups),
   status: "AKTİF",
 }));
-const paymentUnitsSeed: PaymentUnit[] = [...partnerUnitsSeed, ...expenseUnitsSeed, ...donationTypeUnitsSeed];
+const donationSettingsMarker: PaymentUnit = { id: 5999, scope: "Genel", group: "BAĞIŞ_AYARLARI", name: "YAPILANDIRILDI", branch, country: "", region: "", phone: "", status: "AKTİF" };
+const paymentUnitsSeed: PaymentUnit[] = [...partnerUnitsSeed, ...expenseUnitsSeed, ...donationTypeUnitsSeed, donationSettingsMarker];
 const completePaymentUnits = (saved: unknown): PaymentUnit[] => {
   const savedUnits = Array.isArray(saved) ? saved as PaymentUnit[] : [];
   if (!savedUnits.length) return paymentUnitsSeed;
   const normalized = savedUnits
-    .map((unit) => ({ ...unit, group: ["BAĞIŞ_TÜRÜ", "CARİ_FİRMA"].includes(unit.group) ? unit.group : normalizePlanningGroup(unit.group) }))
+    .map((unit) => ({ ...unit, group: ["BAĞIŞ_TÜRÜ", "BAĞIŞ_AYARLARI", "CARİ_FİRMA"].includes(unit.group) ? unit.group : normalizePlanningGroup(unit.group) }))
     .filter((unit) => unit?.name)
     .filter((unit) => unit.group !== "PERSONEL" || !planningGroupTypes.PERSONEL.includes(unit.name))
     .filter((unit, index, allUnits) => allUnits.findIndex((item) => item.group === unit.group && item.name === unit.name) === index);
-  return normalized.some((unit) => unit.group === "BAĞIŞ_TÜRÜ") ? normalized : [...normalized, ...donationTypeUnitsSeed];
+  return normalized.some((unit) => unit.group === "BAĞIŞ_AYARLARI") ? normalized : [...normalized, ...donationTypeUnitsSeed, donationSettingsMarker];
 };
 
 export default function Home() {
@@ -4385,28 +4386,16 @@ function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: 
     const duplicate = units.find((unit) => unit.group === "BAĞIŞ_TÜRÜ" && unit.id !== donationType.id && unit.name.toLocaleUpperCase("tr-TR") === name);
     if (duplicate) { setMessage("Bu bağış türü zaten kayıtlı."); return; }
     const existing = units.find((unit) => unit.group === "BAĞIŞ_TÜRÜ" && unit.id === donationType.id);
-    const previousGroups = existing ? donationGroups(existing) : [];
-    const removedGroups = previousGroups.filter((group) => !groups.includes(group));
-    const usedRemoved = plans.find((plan) => plan.type === "PARTNER" && plan.planType === existing?.name && removedGroups.includes(plan.group));
-    if (usedRemoved) { setMessage(`${usedRemoved.group} grubu mevcut bir planda kullanıldığı için kaldırılamaz.`); return; }
     const unit: PaymentUnit = { id: existing?.id ?? createNumericId(), scope: "Genel", group: "BAĞIŞ_TÜRÜ", name, branch, country: "", region: "", phone: "", accountInfo: JSON.stringify(groups), status: donationType.status };
     setUnits(existing ? units.map((item) => item.id === existing.id ? unit : item) : [...units, unit]);
-    if (existing) {
-      setPlans(plans.map((plan) => {
-        if (plan.type !== "PARTNER" || plan.planType !== existing.name) return plan;
-        const oldIndex = previousGroups.indexOf(plan.group);
-        return { ...plan, planType: name, group: groups.includes(plan.group) ? plan.group : groups[Math.max(0, oldIndex)] ?? groups[0] };
-      }));
-    }
     setDonationType(emptyDonationType());
-    setMessage(existing ? "Bağış türü ve grupları güncellendi." : "Bağış türü ve grupları eklendi.");
+    setMessage(existing ? "Bağış türü ve grupları güncellendi. Eski plan kayıtları değiştirilmedi." : "Bağış türü ve grupları eklendi.");
   };
   const removeDonationType = (unit: PaymentUnit) => {
     const usage = plans.filter((plan) => plan.type === "PARTNER" && plan.planType === unit.name).length;
-    if (usage) { setMessage(`${unit.name} ${usage} planda kullanıldığı için silinemez.`); return; }
     setUnits(units.filter((item) => item.id !== unit.id));
     if (donationType.id === unit.id) setDonationType(emptyDonationType());
-    setMessage(`${unit.name} bağış türü silindi.`);
+    setMessage(`${unit.name} bağış türü seçim listesinden silindi.${usage ? ` ${usage} eski plan kaydı korundu.` : ""}`);
   };
   return <section className="user-settings">
     {view === "settings-users" ? <>
@@ -4449,7 +4438,7 @@ function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: 
       {donationType.id ? <button className="mini" type="button" onClick={() => setDonationType(emptyDonationType())}>Vazgeç</button> : null}
     </form>
     {message ? <div className="settings-message" role="status">{message}</div> : null}
-    <table className="records settings-table"><thead><tr><th>PLANLANAN TÜR</th><th>BAĞLI GRUPLAR</th><th>DURUM</th><th>KULLANIM</th><th>İŞLEM</th></tr></thead><tbody>{units.filter((unit) => unit.group === "BAĞIŞ_TÜRÜ").sort((a, b) => a.name.localeCompare(b.name, "tr-TR")).map((unit) => { const groups = donationGroups(unit); const usage = plans.filter((plan) => plan.type === "PARTNER" && plan.planType === unit.name).length; return <tr key={unit.id}><td>{unit.name}</td><td>{groups.join(", ")}</td><td>{unit.status}</td><td>{usage ? `${usage} planda kullanılıyor` : "Kullanılmıyor"}</td><td><button className="mini" type="button" onClick={() => setDonationType({ id: unit.id, name: unit.name, groups: groups.join(", "), status: unit.status })}>Düzenle</button> <button className="mini red" type="button" disabled={usage > 0} title={usage ? "Kullanılan bağış türü silinemez" : "Bağış türünü sil"} onClick={() => removeDonationType(unit)}>Sil</button></td></tr>; })}</tbody></table>
+    <table className="records settings-table"><thead><tr><th>PLANLANAN TÜR</th><th>BAĞLI GRUPLAR</th><th>DURUM</th><th>KULLANIM</th><th>İŞLEM</th></tr></thead><tbody>{units.filter((unit) => unit.group === "BAĞIŞ_TÜRÜ").sort((a, b) => a.name.localeCompare(b.name, "tr-TR")).map((unit) => { const groups = donationGroups(unit); const usage = plans.filter((plan) => plan.type === "PARTNER" && plan.planType === unit.name).length; return <tr key={unit.id}><td>{unit.name}</td><td>{groups.join(", ")}</td><td>{unit.status}</td><td>{usage ? `${usage} eski/mevcut planda kullanılıyor` : "Kullanılmıyor"}</td><td><button className="mini" type="button" onClick={() => setDonationType({ id: unit.id, name: unit.name, groups: groups.join(", "), status: unit.status })}>Düzenle</button> <button className="mini red" type="button" title={usage ? "Tür seçim listesinden silinir; eski planlar korunur" : "Bağış türünü sil"} onClick={() => removeDonationType(unit)}>Sil</button></td></tr>; })}</tbody></table>
     </> : null}
     {view === "settings-expenses" ? <>
     <div className="section-heading"><span>PLANLAMA AYARLARI</span><h2>Cari firmalar ve gider kalemleri</h2><p>Ödeme yapılacak firmaları ve bu firmalara bağlanacak gider türlerini ayrı ayrı yönetin.</p></div>
