@@ -3009,8 +3009,7 @@ function Planning({
                     <th>ŞUBE ADI</th>
                     <th>FİRMA ADI</th>
                     <th>FİYAT</th>
-                    <th>SON ÖDEME TARİHİ</th>
-                    <th>GİRİŞ TARİHİ</th>
+                    <th>KAYIT TARİHİ</th>
                     <th>DURUMU</th>
                   </tr>
                 </thead>
@@ -3057,7 +3056,6 @@ function Planning({
                         <td>{unit?.branch ?? branch}</td>
                         <td>{plan.company}</td>
                         <td>{fmt(plan.amount, plan.currency)}</td>
-                        <td>{formatDate(plan.due)}</td>
                         <td>{formatDate(plan.entryDate ?? plan.invoiceDate)}</td>
                         <td>
                           <span className="active-status">{unit?.status ?? "AKTİF"}</span>
@@ -3066,7 +3064,7 @@ function Planning({
                     })
                   ) : (
                     <tr>
-                      <td colSpan={12} className="none">
+                      <td colSpan={11} className="none">
                         Bu gruba ait kayıt bulunamadı.
                       </td>
                     </tr>
