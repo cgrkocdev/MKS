@@ -4152,7 +4152,7 @@ function Payment({
             <input value={outgoingRegion} readOnly />
           </Field>
           <Field l="ÖDENEN TARİHİ">
-            <TurkishDateInput value={paymentDate} setValue={(value) => { setPaymentDate(value); setError(""); }} />
+            <TurkishDateInput iconOnly value={paymentDate} setValue={(value) => { setPaymentDate(value); setError(""); }} />
           </Field>
           <Field l="ÖDENEN GRUP">
             <input value={paidGroup} readOnly />

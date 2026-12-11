@@ -16,20 +16,22 @@ export const formatDate = (isoDate?: string) => {
 export function TurkishDateInput({
   value,
   setValue,
+  iconOnly = false,
 }: {
   value: string;
   setValue: (value: string) => void;
+  iconOnly?: boolean;
 }) {
   return (
-    <span className="turkish-date-picker">
+    <span className={`turkish-date-picker${iconOnly ? " icon-only" : ""}`}>
       <input
         className="turkish-date-display"
         type="text"
-        placeholder="GG-AA-YYYY"
+        placeholder={iconOnly ? "" : "GG-AA-YYYY"}
         aria-hidden="true"
         tabIndex={-1}
         readOnly
-        value={formatDate(value)}
+        value={iconOnly ? "" : formatDate(value)}
       />
       <input
         className="turkish-date-native"

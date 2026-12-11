@@ -5541,6 +5541,10 @@ header {
   font-size: 16px;
   z-index: 1;
 }
+.turkish-date-picker.icon-only .turkish-date-display {
+  color: transparent;
+  caret-color: transparent;
+}
 .plan-list[hidden] {
   display: none !important;
 }
