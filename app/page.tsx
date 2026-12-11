@@ -2846,8 +2846,6 @@ function Planning({
   const [orderFilter, setOrderFilter] = useState("--Seçiniz--");
   const [planTypeFilter, setPlanTypeFilter] = useState("--Seçiniz--");
   const [subgroupFilter, setSubgroupFilter] = useState("--Seçiniz--");
-  const [dueDateStart, setDueDateStart] = useState("");
-  const [dueDateEnd, setDueDateEnd] = useState("");
   const [selectedPlans, setSelectedPlans] = useState<number[]>([]);
   const [deleteError, setDeleteError] = useState("");
   const [showPlanArchive, setShowPlanArchive] = useState(false);
@@ -2883,8 +2881,6 @@ function Planning({
       (subgroupFilter === "--Seçiniz--" || plan.group === subgroupFilter) &&
       (yearFilter === "--Seçiniz--" || plan.year === yearFilter) &&
       (monthFilter === "--Seçiniz--" || plan.month === monthFilter) &&
-      (!dueDateStart || plan.due >= dueDateStart) &&
-      (!dueDateEnd || plan.due <= dueDateEnd) &&
       (currencyFilter === "--Seçiniz--" || currencyCode(plan.currency) === currencyFilter) &&
       (orderFilter === "--Seçiniz--" || plan.order === orderFilter),
   );
@@ -3154,12 +3150,6 @@ function Planning({
               o={["--Seçiniz--", "OCAK", "ŞUBAT", "MART", "NİSAN", "MAYIS", "HAZİRAN", "TEMMUZ", "AĞUSTOS", "EYLÜL", "EKİM", "KASIM", "ARALIK"]}
             />
           </Field>
-          <Field l="SON ÖDEME BAŞLANGIÇ">
-            <TurkishDateInput value={dueDateStart} setValue={setDueDateStart} />
-          </Field>
-          <Field l="SON ÖDEME BİTİŞ">
-            <TurkishDateInput value={dueDateEnd} setValue={setDueDateEnd} />
-          </Field>
           <Field l="PARA BİRİMİ">
             <Select
               v={currencyFilter}
@@ -3212,8 +3202,6 @@ function Planning({
                 <th>PLANLANAN TÜR</th>
                 <th>GRUP</th>
                 <th>FİRMA / PARTNER</th>
-                <th>BİRİM TUTAR</th>
-                <th>ADET</th>
                 <th>KASA / HESAP</th>
                 <th>GİRİŞ TARİHİ</th>
                 <th>SON ÖDEME TARİHİ</th>
@@ -3278,8 +3266,6 @@ function Planning({
                   <td>{p.planType ?? (p.type === "PARTNER" ? inferPartnerPlanType(p.group) : p.company)}</td>
                   <td>{p.group}</td>
                   <td>{p.company}</td>
-                  <td>{p.type === "PARTNER" ? fmt(p.unitPrice ?? p.amount / Math.max(1, p.quantity ?? 1), p.currency) : "—"}</td>
-                  <td>{p.type === "PARTNER" ? p.quantity ?? 1 : "—"}</td>
                   <td>{p.account || "—"}</td>
                   <td>{formatDate(p.entryDate ?? p.invoiceDate)}</td>
                   <td>{formatDate(p.due)}</td>
@@ -3306,7 +3292,7 @@ function Planning({
             {filtered.length ? (
               <tfoot>
                 <tr className="table-total">
-                  <td colSpan={13}>TOPLAM</td>
+                  <td colSpan={11}>TOPLAM</td>
                   <td>{totalsByCurrency(filtered, (plan) => plan.amount, (plan) => plan.currency)}</td>
                   <td>{totalsByCurrency(filtered, (plan) => plan.paid, (plan) => plan.currency)}</td>
                   <td>{totalsByCurrency(filtered, (plan) => Math.max(0, plan.amount - plan.paid), (plan) => plan.currency)}</td>
@@ -3441,8 +3427,7 @@ function PaymentUnitModal({
     status: initial?.status ?? "AKTİF",
   });
   const [planForm, setPlanForm] = useState({
-    amount: startingPlan ? String(startingPlan.unitPrice ?? startingPlan.amount / Math.max(1, startingPlan.quantity ?? 1)) : defaultGroup === "PERSONEL" && defaultPersonnelUnit?.monthlySalary ? String(defaultPersonnelUnit.monthlySalary) : "",
-    quantity: startingPlan?.quantity ?? 1,
+    amount: startingPlan ? String(startingPlan.amount) : defaultGroup === "PERSONEL" && defaultPersonnelUnit?.monthlySalary ? String(defaultPersonnelUnit.monthlySalary) : "",
     planType: startingPlan?.planType ?? (form.group === "PARTNER" ? partnerPlanTypes[0] : form.group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : defaultPlanType ?? currentExpenseNames(units)[0] ?? ""),
     group: startingPlan?.group ?? (form.group === "PARTNER" ? partnerPlanTypeGroups[partnerPlanTypes[0]][0] : form.group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : defaultPlanType ?? currentExpenseNames(units)[0] ?? ""),
     currency: form.group === "PERSONEL" ? "TRY" : startingPlan?.currency ?? "TRY",
@@ -3514,15 +3499,9 @@ function PaymentUnitModal({
       setError("Gider kalemini seçiniz.");
       return;
     }
-    const unitPrice = Number(planForm.amount);
-    const quantity = form.group === "PARTNER" ? Math.max(1, Math.trunc(Number(planForm.quantity))) : 1;
-    const amount = unitPrice * quantity;
-    if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+    const amount = Number(planForm.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
       setError("Planlanan ödeme tutarını giriniz.");
-      return;
-    }
-    if (form.group === "PARTNER" && (!Number.isInteger(Number(planForm.quantity)) || Number(planForm.quantity) <= 0)) {
-      setError("Bağış adedi en az 1 olmalıdır.");
       return;
     }
     if (form.group === "PARTNER" && (!partnerPlanTypes.includes(planForm.planType) || !(partnerPlanTypeGroups[planForm.planType] ?? []).includes(planForm.group))) {
@@ -3530,7 +3509,7 @@ function PaymentUnitModal({
       return;
     }
     if (!planForm.due) {
-      setError("Ödeme tarihini seçiniz.");
+      setError("Kayıt tarihini seçiniz.");
       return;
     }
     if (form.group === "PERSONEL" && (!Number.isInteger(Number(planForm.durationMonths)) || Number(planForm.durationMonths) < 1 || Number(planForm.durationMonths) > 60)) {
@@ -3544,14 +3523,14 @@ function PaymentUnitModal({
       type: form.group,
       planType: form.group === "PARTNER" ? planForm.planType : form.group === "PERSONEL" ? planForm.planType : planForm.planType,
       group: form.group === "PARTNER" ? planForm.group : form.group === "PERSONEL" ? planForm.planType : planForm.planType,
-      invoiceDate: sourcePlan?.invoiceDate ?? today,
-      entryDate: sourcePlan?.entryDate ?? today,
+      invoiceDate: planForm.due,
+      entryDate: planForm.due,
       due: planForm.due,
       year: form.group === "PERSONEL" ? planForm.year : String(date.getFullYear()),
       month: form.group === "PERSONEL" ? planForm.month : months[date.getMonth()],
       amount,
-      unitPrice,
-      quantity,
+      unitPrice: amount,
+      quantity: 1,
       currency: form.group === "PERSONEL" ? "TRY" : planForm.currency,
       order: form.group === "PARTNER" ? planForm.order : "",
       installments: form.group === "PERSONEL" ? Number(planForm.durationMonths) : 1,
@@ -3605,15 +3584,6 @@ function PaymentUnitModal({
               });
             }}
             o={planningGroups}
-          />
-        </Field>
-        <Field l="BİRİM TÜRÜ">
-          <Select
-            v={form.scope}
-            set={(scope) =>
-              setForm({ ...form, scope: scope as PaymentUnit["scope"] })
-            }
-            o={["Proje"]}
           />
         </Field>
         {form.group === "PARTNER" ? <Field l="GİDEN ÜLKE (İSTEĞE BAĞLI)">
@@ -3717,7 +3687,7 @@ function PaymentUnitModal({
           />
         </Field> : null}
         <>
-          <Field l={form.group === "PARTNER" ? "BİRİM TUTAR" : "PLANLANAN TUTAR"}>
+          <Field l="PLANLANAN TUTAR">
             <input
               type="number"
               min={0}
@@ -3727,18 +3697,6 @@ function PaymentUnitModal({
               placeholder="Tutar giriniz"
             />
           </Field>
-          {form.group === "PARTNER" ? <Field l="ADET">
-            <input
-              type="number"
-              min={1}
-              step={1}
-              value={planForm.quantity}
-              onChange={(event) => setPlanForm({ ...planForm, quantity: Math.max(1, Number(event.target.value)) })}
-            />
-          </Field> : null}
-          {form.group === "PARTNER" ? <Field l="PLANLANAN TOPLAM">
-            <div className="fixed-value">{fmt((Number(planForm.amount) || 0) * Math.max(1, Number(planForm.quantity) || 1), planForm.currency)}</div>
-          </Field> : null}
           <Field l="PARA BİRİMİ">
             <Select
               v={form.group === "PERSONEL" ? "TRY" : planForm.currency}
@@ -3746,7 +3704,7 @@ function PaymentUnitModal({
               o={form.group === "PERSONEL" ? ["TRY"] : ["TRY", "USD", "EUR"]}
             />
           </Field>
-          <Field l="ÖDEME TARİHİ">
+          <Field l="KAYIT TARİHİ">
             <TurkishDateInput
               value={planForm.due}
               setValue={(due) => setPlanForm({ ...planForm, due })}
@@ -3841,8 +3799,7 @@ function PlanModal({
     due: initial?.due ?? today,
     year: initial?.year ?? "2026",
     month: initial?.month ?? "EYLÜL",
-    amount: initial ? String(initial.unitPrice ?? initial.amount / Math.max(1, initial.quantity ?? 1)) : "",
-    quantity: initial?.quantity ?? 1,
+    amount: initial ? String(initial.amount) : "",
     currency: initialPlanningGroup === "PERSONEL" ? "TRY" : initial?.currency ?? "USD",
     order: initial?.order === "VERİLDİ" ? "VERİLDİ" : "VERİLMEDİ",
     installments: initial?.installments ?? 1,
@@ -3852,15 +3809,9 @@ function PlanModal({
   });
   const [error, setError] = useState("");
   const submitPlan = () => {
-    const unitPrice = Number(f.amount);
-    const quantity = f.type === "PARTNER" ? Math.max(1, Math.trunc(Number(f.quantity))) : 1;
-    const amount = unitPrice * quantity;
-    if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+    const amount = Number(f.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
       setError("Plan tutarı 0 olamaz. Ödenecek gerçek tutarı giriniz.");
-      return;
-    }
-    if (f.type === "PARTNER" && (!Number.isInteger(Number(f.quantity)) || Number(f.quantity) <= 0)) {
-      setError("Bağış adedi en az 1 olmalıdır.");
       return;
     }
     if (f.type === "PARTNER" && (!partnerPlanTypes.includes(f.planType) || !(partnerPlanTypeGroups[f.planType] ?? []).includes(f.group))) {
@@ -3868,15 +3819,17 @@ function PlanModal({
       return;
     }
     if (!f.due) {
-      setError("Ödeme tarihini seçiniz.");
+      setError("Kayıt tarihini seçiniz.");
       return;
     }
     setError("");
     save({
       ...f,
       amount,
-      unitPrice,
-      quantity,
+      invoiceDate: f.due,
+      entryDate: f.due,
+      unitPrice: amount,
+      quantity: 1,
       currency: f.type === "PERSONEL" ? "TRY" : f.currency,
       group: f.type === "PERSONEL" ? f.planType : f.group,
       donationGap: f.type === "PARTNER" ? Number(f.donationGap) || 0 : 0,
@@ -3933,7 +3886,7 @@ function PlanModal({
             o={f.type === "PARTNER" ? planningGroupTypes.PARTNER : companies}
           />
         </Field>
-        <Field l="ÖDEME TARİHİ">
+        <Field l="KAYIT TARİHİ">
           <TurkishDateInput value={f.due} setValue={(value) => setF({ ...f, due: value })} />
         </Field>
         {f.type === "PARTNER" ? <Field l="BAĞIŞ AÇIĞI">
@@ -3982,7 +3935,7 @@ function PlanModal({
             o={["2026", "2027"]}
           />
         </Field>
-        <Field l={f.type === "PARTNER" ? "BİRİM TUTAR" : "TUTAR"}>
+        <Field l="TUTAR">
           <input
             type="number"
             min={0.01}
@@ -3994,18 +3947,6 @@ function PlanModal({
             }}
           />
         </Field>
-        {f.type === "PARTNER" ? <Field l="ADET">
-          <input
-            type="number"
-            min={1}
-            step={1}
-            value={f.quantity}
-            onChange={(e) => setF({ ...f, quantity: Math.max(1, Number(e.target.value)) })}
-          />
-        </Field> : null}
-        {f.type === "PARTNER" ? <Field l="PLANLANAN TOPLAM">
-          <div className="fixed-value">{fmt((Number(f.amount) || 0) * Math.max(1, Number(f.quantity) || 1), f.currency)}</div>
-        </Field> : null}
         <Field l="PARA BİRİMİ">
           <Select
             v={f.type === "PERSONEL" ? "TRY" : f.currency}
