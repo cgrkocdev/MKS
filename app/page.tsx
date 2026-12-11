@@ -3489,6 +3489,7 @@ function PaymentUnitModal({
   });
   const [planForm, setPlanForm] = useState({
     amount: startingPlan ? String(startingPlan.amount) : defaultGroup === "PERSONEL" && defaultPersonnelUnit?.monthlySalary ? String(defaultPersonnelUnit.monthlySalary) : "",
+    quantity: startingPlan?.quantity ?? 1,
     planType: startingPlan?.planType ?? (form.group === "PARTNER" ? partnerPlanTypes[0] : form.group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : defaultPlanType ?? currentExpenseNames(units)[0] ?? ""),
     group: startingPlan?.group ?? (form.group === "PARTNER" ? partnerPlanTypeGroups[partnerPlanTypes[0]][0] : form.group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : defaultPlanType ?? currentExpenseNames(units)[0] ?? ""),
     currency: form.group === "PERSONEL" ? "TRY" : startingPlan?.currency ?? "TRY",
@@ -3541,6 +3542,7 @@ function PaymentUnitModal({
       year,
       month,
       durationMonths: 1,
+      quantity: existing?.quantity ?? 1,
       amount: existing ? String(existing.unitPrice ?? existing.amount) : planType === "MAAŞ" && person?.monthlySalary ? String(person.monthlySalary) : "",
       due: existing?.due ?? monthEnd(year, month),
       description: existing?.description ?? `${month} ${year} ${planType.toLocaleLowerCase("tr-TR")} planı`,
@@ -3563,6 +3565,11 @@ function PaymentUnitModal({
     const amount = Number(planForm.amount);
     if (!Number.isFinite(amount) || amount <= 0) {
       setError("Planlanan ödeme tutarını giriniz.");
+      return;
+    }
+    const quantity = Number(planForm.quantity);
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      setError("Adet alanına 1 veya daha büyük bir tam sayı giriniz.");
       return;
     }
     if (form.group === "PARTNER" && (!partnerPlanTypes.includes(planForm.planType) || !(partnerPlanTypeGroups[planForm.planType] ?? []).includes(planForm.group))) {
@@ -3590,8 +3597,8 @@ function PaymentUnitModal({
       year: form.group === "PERSONEL" ? planForm.year : String(date.getFullYear()),
       month: form.group === "PERSONEL" ? planForm.month : months[date.getMonth()],
       amount,
-      unitPrice: amount,
-      quantity: 1,
+      unitPrice: amount / quantity,
+      quantity,
       currency: form.group === "PERSONEL" ? "TRY" : planForm.currency,
       order: form.group === "PARTNER" ? planForm.order : "",
       installments: form.group === "PERSONEL" ? Number(planForm.durationMonths) : 1,
@@ -3748,6 +3755,15 @@ function PaymentUnitModal({
           />
         </Field> : null}
         <>
+          {form.group !== "PERSONEL" ? <Field l="ADET">
+            <input
+              type="number"
+              min={1}
+              step={1}
+              value={planForm.quantity}
+              onChange={(event) => setPlanForm({ ...planForm, quantity: Math.max(1, Math.trunc(Number(event.target.value) || 1)) })}
+            />
+          </Field> : null}
           <Field l="PLANLANAN TUTAR">
             <input
               type="number"
