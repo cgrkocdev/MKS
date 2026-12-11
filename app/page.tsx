@@ -34,7 +34,7 @@ import {
   Settings,
 } from "lucide-react";
 type Page =
-  "home" | "cash-in" | "transfer" | "currency" | "cash-out" | "planning" | "settings-users" | "settings-partners" | "settings-expenses" | "settings-personnel" | "settings-payroll" | ReportPage;
+  "home" | "cash-in" | "transfer" | "currency" | "cash-out" | "planning" | "settings-users" | "settings-partners" | "settings-donations" | "settings-expenses" | "settings-personnel" | "settings-payroll" | ReportPage;
 export type Row = {
   performedBy?: string;
   kind?: "cash-in" | "cash-out" | "transfer" | "currency";
@@ -289,45 +289,64 @@ const normalizePlanningGroup = (group: string) =>
   group === "CARİ_FİRMA" ? "CARİ_FİRMA" : group === "PARTNER" ? "PARTNER" : group === "PERSONEL" || group === "PERSONEL GİDERLERİ" ? "PERSONEL" : "CARİ";
 const normalizePlan = (plan: Plan): Plan => ({ ...plan, type: normalizePlanningGroup(plan.type) });
 export const partnerPlanTypeGroups: Record<string, string[]> = {
-  "FİTRE - FİDYE - YEMİN KEFARETİ": ["FİDYE", "FİTRE", "YEMİN KEFARETİ"],
+  AYNİ: ["BATTANİYE", "BEBEK MAMASI", "BEYAZ EŞYA", "ÇOCUK VE HASTA BEZİ", "ELMA", "GIDA KOLİSİ", "GİYİM", "HİJYEN PAKETİ", "HURMA", "KÖMÜR / YAKACAK", "MERMER", "ODUN", "PATATES", "SOBA", "TEMİZLİK ÜRÜNLERİ", "UN"],
+  BURS: ["BURS"],
+  "DOĞAL AFET": ["DOĞAL AFET"],
+  "FİDYE - FİTRE - YEMİN KEFARETİ": ["FİDYE", "FİTRE", "YEMİN KEFARETİ"],
+  "GENEL BAĞIŞ": ["GENEL BAĞIŞ", "EKMEK BAĞIŞ"],
   "GAZZE YARDIMLARI": [
-    "AMELİYAT PROJESİ",
-    "BEBEK MAMASI YARDIMI",
-    "EĞİTİM ÇADIRI",
+    "KIŞLIK BATTANİYE",
+    "KUBBE ÇADIR",
+    "BRANDA",
+    "KIŞLIK YETİM GİYİM",
+    "YETİM GİYİM",
+    "YETİM HAMİLİĞİ",
+    "SU TANKERİ",
     "EKMEK DAĞITIMI",
     "GIDA KOLİSİ",
     "SEBZE KOLİSİ",
-    "SU TANKERİ",
     "TOPLU YEMEK DAĞITIMI",
     "UN DAĞITIMI",
+    "AMELİYAT PROJESİ",
+    "BEBEK MAMASI YARDIMI",
+    "EĞİTİM ÇADIRI",
+    "GENEL BAĞIŞ",
+    "GAZZE ZEKÂT",
   ],
-  "GENEL BAĞIŞ": ["GENEL BAĞIŞ"],
   "GIDA KOLİSİ": ["GIDA KOLİSİ"],
+  "MISIR'DAKİ GAZZELİ AİLELER": ["GIDA KOLİSİ", "HİJYEN PAKETİ", "ÇOCUK ŞENLİĞİ", "ZEKAT DESTEĞİ"],
   İFTAR: ["İFTAR"],
+  "KARDEŞ AİLE": ["KARDEŞ AİLE"],
   "KATARAKT AMELİYATI": ["KATARAKT AMELİYATI"],
   KUMBARA: ["KUMBARA"],
   "KUR'AN-I KERİM": ["KUR'AN-I KERİM"],
-  "MISIR'DAKİ GAZZELİ AİLELER": ["MISIR'DAKİ GAZZELİ AİLELER"],
+  PROMOSYON: ["PROMOSYON"],
+  "YURTİÇİ YARDIMLAR": ["YURTİÇİ YARDIMLAR", "GENEL BAĞIŞ", "FATURA DESTEĞİ", "ZİMEM DEFTERİ", "NAKDİ YARDIM", "YETİM HAMİLİĞİ", "YETİM GİYİM", "GIDA KOLİSİ", "AKÜLÜ TEKERLEKLİ SANDALYE", "DERDİN DERDİMDİR"],
   "TOPLU YEMEK": ["TOPLU YEMEK"],
   YETİM: ["YETİM"],
   "YETİM GİYİM": ["YETİM GİYİM"],
-  "YURTİÇİ YARDIMLAR": [
-    "AKÜLÜ TEKERLEKLİ SANDALYE",
-    "FATURA DESTEĞİ",
-    "GIDA KOLİSİ",
-    "NAKDİ YARDIM",
-    "YETİM",
-    "ZİMEM DEFTERİ",
-  ],
   ZEKAT: ["ZEKAT"],
   "BAMBU EV": ["BAMBU EV"],
-  GAZZE: ["GAZZE"],
-  "KALICI ESER": ["KALICI ESER"],
-  KURBAN: ["KURBAN"],
-  SAĞLIK: ["SAĞLIK"],
-  "SU KUYUSU": ["SU KUYUSU"],
+  GAZZE: ["TANKER SU", "EKMEK DAĞITIMI", "GIDA KOLİSİ", "SEBZE KOLİSİ", "TOPLU YEMEK DAĞITIMI", "UN DAĞITIMI", "AMELİYAT PROJESİ", "BEBEK MAMASI YARDIMI", "EĞİTİM ÇADIRI", "KUBBE ÇADIR", "BRANDA"],
+  KURBAN: ["ADAK", "AKİKA", "NAFİLE", "ADAK / AKİKA / NAFİLE"],
+  "SU KUYUSU": ["TULUMBALI", "12 MUSLUKLU"],
+  SAĞLIK: ["KATARAKT AMELİYATI"],
+  "KALICI ESER": ["MEDRESE İNŞAATI", "CAMİ İNŞAATI", "MESCİD İNŞAATI"],
 };
 const partnerPlanTypes = Object.keys(partnerPlanTypeGroups);
+const partnerTaxonomyFromUnits = (units: PaymentUnit[]): Record<string, string[]> => {
+  const savedTypes = units.filter((unit) => unit.group === "BAĞIŞ_TÜRÜ");
+  if (!savedTypes.length) return partnerPlanTypeGroups;
+  const configured = savedTypes.filter((unit) => unit.status === "AKTİF");
+  return Object.fromEntries(configured.map((unit) => {
+    try {
+      const groups = JSON.parse(unit.accountInfo ?? "[]");
+      return [unit.name, Array.isArray(groups) ? Array.from(new Set(groups.map(String).filter(Boolean))) : [unit.name]];
+    } catch {
+      return [unit.name, [unit.name]];
+    }
+  }));
+};
 const inferPartnerPlanType = (group: string) =>
   partnerPlanTypes.find((type) => partnerPlanTypeGroups[type].includes(group)) ?? "GENEL BAĞIŞ";
 const legacyPartnerGroups: Record<string, { planType: string; group: string }> = {
@@ -739,15 +758,28 @@ const expenseUnitsSeed: PaymentUnit[] = planningGroups
       status: "AKTİF" as PaymentUnit["status"],
     })),
   );
-const paymentUnitsSeed: PaymentUnit[] = [...partnerUnitsSeed, ...expenseUnitsSeed];
+const donationTypeUnitsSeed: PaymentUnit[] = Object.entries(partnerPlanTypeGroups).map(([name, groups], index) => ({
+  id: 5000 + index,
+  scope: "Genel",
+  group: "BAĞIŞ_TÜRÜ",
+  name,
+  branch,
+  country: "",
+  region: "",
+  phone: "",
+  accountInfo: JSON.stringify(groups),
+  status: "AKTİF",
+}));
+const paymentUnitsSeed: PaymentUnit[] = [...partnerUnitsSeed, ...expenseUnitsSeed, ...donationTypeUnitsSeed];
 const completePaymentUnits = (saved: unknown): PaymentUnit[] => {
   const savedUnits = Array.isArray(saved) ? saved as PaymentUnit[] : [];
   if (!savedUnits.length) return paymentUnitsSeed;
-  return savedUnits
-    .map((unit) => ({ ...unit, group: normalizePlanningGroup(unit.group) }))
+  const normalized = savedUnits
+    .map((unit) => ({ ...unit, group: ["BAĞIŞ_TÜRÜ", "CARİ_FİRMA"].includes(unit.group) ? unit.group : normalizePlanningGroup(unit.group) }))
     .filter((unit) => unit?.name)
     .filter((unit) => unit.group !== "PERSONEL" || !planningGroupTypes.PERSONEL.includes(unit.name))
     .filter((unit, index, allUnits) => allUnits.findIndex((item) => item.group === unit.group && item.name === unit.name) === index);
+  return normalized.some((unit) => unit.group === "BAĞIŞ_TÜRÜ") ? normalized : [...normalized, ...donationTypeUnitsSeed];
 };
 
 export default function Home() {
@@ -1176,6 +1208,7 @@ export default function Home() {
             {open === "settings" && <div className="sub">
               <Sub text="Kullanıcı Yönetimi" on={page === "settings-users"} click={() => go("settings-users")} />
               <Sub text="Partner Yönetimi" on={page === "settings-partners"} click={() => go("settings-partners")} />
+              <Sub text="Bağış Türleri ve Grupları" on={page === "settings-donations"} click={() => go("settings-donations")} />
               <Sub text="Cari Gider Kalemleri" on={page === "settings-expenses"} click={() => go("settings-expenses")} />
               <Sub text="Personel Yönetimi" on={page === "settings-personnel"} click={() => go("settings-personnel")} />
               <Sub text="Bordro İşlemleri" on={page === "settings-payroll"} click={() => go("settings-payroll")} />
@@ -1268,7 +1301,7 @@ export default function Home() {
           ) : page === "planning" ? (
             <Planning plans={plans} setPlans={setPlans} units={units} setUnits={setUnits} openPay={(plan) => setPaying({ plan, correction: false })} />
           ) : page.startsWith("settings-") ? (
-            <UserSettings view={page as "settings-users" | "settings-partners" | "settings-expenses" | "settings-personnel" | "settings-payroll"} units={units} setUnits={setUnits} plans={plans} setPlans={setPlans} rows={rows} />
+            <UserSettings view={page as "settings-users" | "settings-partners" | "settings-donations" | "settings-expenses" | "settings-personnel" | "settings-payroll"} units={units} setUnits={setUnits} plans={plans} setPlans={setPlans} rows={rows} />
           ) : page === "cash-out" ? (
             <CashOut
               plans={plans}
@@ -1297,10 +1330,10 @@ export default function Home() {
           units={units}
           currentUser={currentUser}
           close={() => setPaying(null)}
-          pay={(amount, account, note, planType) => {
+          pay={(amount, account, note, planType, paymentGroup) => {
             const activePlan = paying.plan;
             const updatedCompany = activePlan.company;
-            const updatedGroup = activePlan.type === "CARİ" ? planType : activePlan.group;
+            const updatedGroup = activePlan.type === "PERSONEL" ? activePlan.group : paymentGroup;
             if (paying.correction) {
               const correctedPaid = Math.min(amount, activePlan.amount);
               if (correctedPaid <= 0) return;
@@ -1575,6 +1608,7 @@ function title(p: Page) {
       planning: "FİRMA ÖDEME PLANLAMA",
       "settings-users": "KULLANICI YÖNETİMİ",
       "settings-partners": "PARTNER YÖNETİMİ",
+      "settings-donations": "BAĞIŞ TÜRLERİ VE GRUPLARI",
       "settings-expenses": "CARİ GİDER KALEMLERİ",
       "settings-personnel": "PERSONEL YÖNETİMİ",
       "settings-payroll": "BORDRO İŞLEMLERİ",
@@ -1865,6 +1899,7 @@ function Summary({ rows }: { rows: Row[] }) {
 const cashOutCategory = (group: string) => group === "PARTNER" ? "PARTNER" : group === "PERSONEL" ? "PERSONEL" : "CARİ";
 
 function CashOut({ plans, rows, units, openPay, deletePlan }: { plans: Plan[]; rows: Row[]; units: PaymentUnit[]; openPay: (plan: Plan, correction?: boolean) => void; deletePlan: (plan: Plan) => void }) {
+  const configuredPartnerTaxonomy = partnerTaxonomyFromUnits(units);
   const [advancedSearch, setAdvancedSearch] = useState("");
   const emptyQuery = {
     group: "TÜMÜ",
@@ -1897,8 +1932,13 @@ function CashOut({ plans, rows, units, openPay, deletePlan }: { plans: Plan[]; r
       .map((plan) => plan.company),
   ])).sort((a, b) => a.localeCompare(b, "tr-TR"));
   const activityPlans = categoryPlans.filter((plan) => query.company === "TÜMÜ" || plan.company === query.company);
-  const queryPlanTypes = Array.from(new Set(activityPlans.map((plan) => plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company))));
-  const querySubgroups = Array.from(new Set(activityPlans
+  const queryPlanTypes = Array.from(new Set([
+    ...(query.group === "PARTNER" ? Object.keys(configuredPartnerTaxonomy) : []),
+    ...activityPlans.map((plan) => plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)),
+  ]));
+  const querySubgroups = query.group === "PARTNER" && query.planType !== "TÜMÜ"
+    ? configuredPartnerTaxonomy[query.planType] ?? []
+    : Array.from(new Set(activityPlans
     .filter((plan) => query.planType === "TÜMÜ" || (plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)) === query.planType)
     .map((plan) => plan.group)));
   const options = (values: string[]) => ["TÜMÜ", ...Array.from(new Set(values.filter(Boolean))).sort()];
@@ -2067,7 +2107,7 @@ function CashPage({
   setRows,
   currentUser,
 }: {
-  type: Exclude<Page, "home" | "planning" | "settings-users" | "settings-partners" | "settings-expenses" | "settings-personnel" | "settings-payroll" | ReportPage>;
+  type: Exclude<Page, "home" | "planning" | "settings-users" | "settings-partners" | "settings-donations" | "settings-expenses" | "settings-personnel" | "settings-payroll" | ReportPage>;
   rows: Row[];
   setRows: (r: Row[]) => void;
   currentUser: string;
@@ -2835,6 +2875,8 @@ function Planning({
   setUnits: (units: PaymentUnit[]) => void;
   openPay: (p: Plan) => void;
 }) {
+  const partnerPlanTypeGroups = partnerTaxonomyFromUnits(units);
+  const partnerPlanTypes = Object.keys(partnerPlanTypeGroups);
   const [planShow, setPlanShow] = useState(false);
   const [unitShow, setUnitShow] = useState(false);
   const [editingPlan, setEditingPlan] = useState<Plan | null>(null);
@@ -3312,6 +3354,7 @@ function Planning({
       </section>
       {planShow && (
         <PlanModal
+          units={units}
           companies={plannedGroup === "CARİ" ? cariCompanies : companies}
           partnerCompanies={partnerCompanies}
           expenseTypes={currentExpenseNames(units)}
@@ -3411,6 +3454,8 @@ function PaymentUnitModal({
   units: PaymentUnit[];
   plans: Plan[];
 }) {
+  const partnerPlanTypeGroups = partnerTaxonomyFromUnits(units);
+  const partnerPlanTypes = Object.keys(partnerPlanTypeGroups);
   const partnerOptions = units
     .filter((unit) => unit.group === "PARTNER" && (unit.status === "AKTİF" || unit.name === initial?.name))
     .sort((a, b) => a.name.localeCompare(b.name, "tr-TR"));
@@ -3775,6 +3820,7 @@ function PaymentUnitModal({
 }
 
 function PlanModal({
+  units,
   close,
   save,
   companies,
@@ -3784,6 +3830,7 @@ function PlanModal({
   defaultCompany,
   defaultPaymentGroup,
 }: {
+  units: PaymentUnit[];
   close: () => void;
   save: (p: PlanInput) => void;
   companies: string[];
@@ -3793,6 +3840,9 @@ function PlanModal({
   defaultCompany: string;
   defaultPaymentGroup: string;
 }) {
+  const partnerPlanTypeGroups = partnerTaxonomyFromUnits(units);
+  const partnerPlanTypes = Object.keys(partnerPlanTypeGroups);
+  const inferConfiguredPlanType = (group: string) => partnerPlanTypes.find((type) => partnerPlanTypeGroups[type].includes(group)) ?? partnerPlanTypes[0] ?? "";
   const initialPlanningGroup =
     initial?.type && planningGroups.includes(initial.type)
       ? initial.type
@@ -3807,7 +3857,7 @@ function PlanModal({
         ? defaultCompany
         : availableTypes[0] ?? "",
     type: initialPlanningGroup,
-    planType: initial?.planType ?? (initialPlanningGroup === "PARTNER" ? inferPartnerPlanType(initial?.group ?? "") : initialPlanningGroup === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : expenseTypes[0] ?? ""),
+    planType: initial?.planType ?? (initialPlanningGroup === "PARTNER" ? inferConfiguredPlanType(initial?.group ?? "") : initialPlanningGroup === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : expenseTypes[0] ?? ""),
     group: initial?.group ?? (initialPlanningGroup === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : initialPlanningGroup === "CARİ" ? expenseTypes[0] ?? "" : "GENEL"),
     invoiceDate: initial?.invoiceDate ?? today,
     entryDate: initial?.entryDate ?? initial?.invoiceDate ?? today,
@@ -4011,13 +4061,16 @@ function Payment({
   units: PaymentUnit[];
   currentUser: string;
   close: () => void;
-  pay: (n: number, a: string, note: string, planType: string) => void;
+  pay: (n: number, a: string, note: string, planType: string, paymentGroup: string) => void;
 }) {
+  const configuredPartnerTaxonomy = partnerTaxonomyFromUnits(units);
+  const configuredPartnerPlanTypes = Object.keys(configuredPartnerTaxonomy);
   const remaining = Math.max(0, plan.amount - plan.paid);
   const maximumAmount = correction ? plan.amount : remaining;
   const [amount, setAmount] = useState(correction ? plan.paid : remaining),
     [account, setAccount] = useState(accounts.some((item) => item.name === plan.account && item.currency === currencyCode(plan.currency)) ? plan.account ?? "--Seçiniz--" : "--Seçiniz--"),
     [selectedPlanType, setSelectedPlanType] = useState(plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)),
+    [selectedGroup, setSelectedGroup] = useState(plan.group),
     [note, setNote] = useState(""),
     [error, setError] = useState(""),
     [showBalanceWarning, setShowBalanceWarning] = useState(false);
@@ -4040,7 +4093,7 @@ function Payment({
   const planTypeOptions = plan.type === "CARİ"
     ? Array.from(new Set(units.filter((unit) => unit.group === "CARİ" && unit.status === "AKTİF").map((unit) => unit.name)))
     : plan.type === "PARTNER"
-      ? partnerPlanTypes
+      ? configuredPartnerPlanTypes
       : planningGroupTypes.PERSONEL;
   const submitPayment = () => {
     if (account === "--Seçiniz--") {
@@ -4058,7 +4111,7 @@ function Payment({
       return;
     }
     setError("");
-    pay(amount, account, note, selectedPlanType);
+    pay(amount, account, note, selectedPlanType, selectedGroup);
   };
   return (
     <Modal title={correction ? "ÖDEME GÜNCELLEME FORMU" : "ÖDEME FORMU"} close={close} className="payment-modal">
@@ -4100,12 +4153,16 @@ function Payment({
           <Field l="PLANLANAN TÜR">
             <Select
               v={selectedPlanType}
-              set={setSelectedPlanType}
+              set={(planType) => {
+                setSelectedPlanType(planType);
+                if (plan.type === "PARTNER") setSelectedGroup(configuredPartnerTaxonomy[planType]?.[0] ?? "");
+                if (plan.type === "CARİ") setSelectedGroup(planType);
+              }}
               o={planTypeOptions.includes(selectedPlanType) ? planTypeOptions : [selectedPlanType, ...planTypeOptions]}
             />
           </Field>
           <Field l="GRUP">
-            <input value={plan.group} readOnly />
+            {plan.type === "PARTNER" ? <Select v={selectedGroup} set={setSelectedGroup} o={configuredPartnerTaxonomy[selectedPlanType] ?? [selectedGroup]} /> : <input value={selectedGroup} readOnly />}
           </Field>
           <Field l="ÖDEME GÖNDEREN KASA / HESAP">
             <Select
@@ -4115,7 +4172,7 @@ function Payment({
             />
           </Field>
           <Field l="ÖDENEN KALEM">
-            <Select v={plan.group} set={() => {}} o={[plan.group]} />
+            <Select v={selectedGroup} set={setSelectedGroup} o={plan.type === "PARTNER" ? configuredPartnerTaxonomy[selectedPlanType] ?? [selectedGroup] : [selectedGroup]} />
           </Field>
           <Field l="PARA BİRİMİ">
             <input value={planCurrency} readOnly />
@@ -4157,7 +4214,7 @@ function Payment({
         </div>
         <div>
           <button type="button" onClick={() => setShowBalanceWarning(false)}>Hayır</button>
-          <button type="button" className="confirm" onClick={() => { setShowBalanceWarning(false); setError(""); pay(amount, account, note, selectedPlanType); }}>Evet, devam et</button>
+          <button type="button" className="confirm" onClick={() => { setShowBalanceWarning(false); setError(""); pay(amount, account, note, selectedPlanType, selectedGroup); }}>Evet, devam et</button>
         </div>
       </div> : null}
       {error ? <div className="payment-error">{error}</div> : null}
@@ -4188,7 +4245,7 @@ function Payment({
   );
 }
 type ManagedUser = { id: number; username: string; displayName: string; role: "admin" | "user"; active: boolean };
-function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: "settings-users" | "settings-partners" | "settings-expenses" | "settings-personnel" | "settings-payroll"; units: PaymentUnit[]; setUnits: (units: PaymentUnit[]) => void; plans: Plan[]; setPlans: (plans: Plan[]) => void; rows: Row[] }) {
+function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: "settings-users" | "settings-partners" | "settings-donations" | "settings-expenses" | "settings-personnel" | "settings-payroll"; units: PaymentUnit[]; setUnits: (units: PaymentUnit[]) => void; plans: Plan[]; setPlans: (plans: Plan[]) => void; rows: Row[] }) {
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const emptyUserForm = () => ({ id: 0, displayName: "", username: "", password: "", role: "user" as "admin" | "user", active: true });
   const [form, setForm] = useState(emptyUserForm);
@@ -4197,6 +4254,8 @@ function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: 
   const [companyName, setCompanyName] = useState("");
   const emptyPartner = () => ({ id: 0, name: "", country: "", region: "", contactName: "", phone: "", accountInfo: "", status: "AKTİF" as PaymentUnit["status"] });
   const [partner, setPartner] = useState(emptyPartner);
+  const emptyDonationType = () => ({ id: 0, name: "", groups: "", status: "AKTİF" as PaymentUnit["status"] });
+  const [donationType, setDonationType] = useState(emptyDonationType);
   const emptyPersonnel = () => ({ id: 0, name: "", title: "", tcNumber: "", sgkNumber: "", iban: "", hireDate: "", workDays: "30", monthlySalary: "", sgkEmployeeRate: "14", unemploymentEmployeeRate: "1", incomeTaxRate: "15", stampTaxRate: "0.759", sgkEmployerRate: "15.5", unemploymentEmployerRate: "2", year: String(new Date().getFullYear()), month: months[new Date().getMonth()], due: today });
   const [personnel, setPersonnel] = useState(emptyPersonnel);
   const load = useCallback(async () => {
@@ -4312,6 +4371,43 @@ function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: 
     if (partner.id === unit.id) setPartner(emptyPartner());
     setMessage(`${unit.name} partner listesinden çıkarıldı.`);
   };
+  const donationGroups = (unit: PaymentUnit) => {
+    try {
+      const value = JSON.parse(unit.accountInfo ?? "[]");
+      return Array.isArray(value) ? value.map(String).filter(Boolean) : [];
+    } catch { return []; }
+  };
+  const saveDonationType = (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = donationType.name.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR");
+    const groups = Array.from(new Set(donationType.groups.split(/[,\n]/).map((item) => item.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR")).filter(Boolean)));
+    if (!name || !groups.length) { setMessage("Bağış türü ve en az bir grup zorunludur."); return; }
+    const duplicate = units.find((unit) => unit.group === "BAĞIŞ_TÜRÜ" && unit.id !== donationType.id && unit.name.toLocaleUpperCase("tr-TR") === name);
+    if (duplicate) { setMessage("Bu bağış türü zaten kayıtlı."); return; }
+    const existing = units.find((unit) => unit.group === "BAĞIŞ_TÜRÜ" && unit.id === donationType.id);
+    const previousGroups = existing ? donationGroups(existing) : [];
+    const removedGroups = previousGroups.filter((group) => !groups.includes(group));
+    const usedRemoved = plans.find((plan) => plan.type === "PARTNER" && plan.planType === existing?.name && removedGroups.includes(plan.group));
+    if (usedRemoved) { setMessage(`${usedRemoved.group} grubu mevcut bir planda kullanıldığı için kaldırılamaz.`); return; }
+    const unit: PaymentUnit = { id: existing?.id ?? createNumericId(), scope: "Genel", group: "BAĞIŞ_TÜRÜ", name, branch, country: "", region: "", phone: "", accountInfo: JSON.stringify(groups), status: donationType.status };
+    setUnits(existing ? units.map((item) => item.id === existing.id ? unit : item) : [...units, unit]);
+    if (existing) {
+      setPlans(plans.map((plan) => {
+        if (plan.type !== "PARTNER" || plan.planType !== existing.name) return plan;
+        const oldIndex = previousGroups.indexOf(plan.group);
+        return { ...plan, planType: name, group: groups.includes(plan.group) ? plan.group : groups[Math.max(0, oldIndex)] ?? groups[0] };
+      }));
+    }
+    setDonationType(emptyDonationType());
+    setMessage(existing ? "Bağış türü ve grupları güncellendi." : "Bağış türü ve grupları eklendi.");
+  };
+  const removeDonationType = (unit: PaymentUnit) => {
+    const usage = plans.filter((plan) => plan.type === "PARTNER" && plan.planType === unit.name).length;
+    if (usage) { setMessage(`${unit.name} ${usage} planda kullanıldığı için silinemez.`); return; }
+    setUnits(units.filter((item) => item.id !== unit.id));
+    if (donationType.id === unit.id) setDonationType(emptyDonationType());
+    setMessage(`${unit.name} bağış türü silindi.`);
+  };
   return <section className="user-settings">
     {view === "settings-users" ? <>
     <div className="section-heading"><span>AYARLAR</span><h2>Giriş yapan kullanıcılar</h2><p>Kullanıcı adı ve şifreyle sisteme girecek kişileri tanımlayın.</p></div>
@@ -4342,6 +4438,18 @@ function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: 
     </form>
     {message ? <div className="settings-message" role="status">{message}</div> : null}
     <table className="records settings-table"><thead><tr><th>ÜLKE</th><th>PARTNER</th><th>YETKİLİ</th><th>TELEFON</th><th>DURUM</th><th>KULLANIM</th><th>İŞLEM</th></tr></thead><tbody>{units.filter((unit) => unit.group === "PARTNER").sort((a, b) => a.country.localeCompare(b.country, "tr-TR") || a.name.localeCompare(b.name, "tr-TR")).map((unit) => { const usage = plans.filter((plan) => plan.type === "PARTNER" && plan.company === unit.name).length; return <tr key={unit.id}><td>{unit.country}</td><td>{unit.name}</td><td>{unit.contactName || "—"}</td><td>{unit.phone || "—"}</td><td>{unit.status}</td><td>{usage ? `${usage} planda kullanılıyor` : "Kullanılmıyor"}</td><td><button className="mini" type="button" onClick={() => setPartner({ id: unit.id, name: unit.name, country: unit.country, region: unit.region, contactName: unit.contactName ?? "", phone: unit.phone, accountInfo: unit.accountInfo ?? "", status: unit.status })}>Düzenle</button> <button className="mini red" type="button" disabled={usage > 0} title={usage ? "Kullanılan partner silinemez" : "Partneri sil"} onClick={() => removePartner(unit)}>Sil</button></td></tr>; })}</tbody></table>
+    </> : null}
+    {view === "settings-donations" ? <>
+    <div className="section-heading"><span>PLANLAMA AYARLARI</span><h2>Bağış türleri ve grupları</h2><p>Planlanan türleri ve her türe bağlı grup seçeneklerini yönetin. Virgül veya yeni satırla birden fazla grup girebilirsiniz.</p></div>
+    <form className="user-form personnel-form" onSubmit={saveDonationType}>
+      <Field l="PLANLANAN TÜR"><input value={donationType.name} onChange={(event) => setDonationType({ ...donationType, name: event.target.value })} placeholder="Örn. Gazze Yardımları" required /></Field>
+      <Field l="DURUM"><Select v={donationType.status} set={(status) => setDonationType({ ...donationType, status: status as PaymentUnit["status"] })} o={["AKTİF", "PASİF"]} /></Field>
+      <Field l="BU TÜRE AİT GRUPLAR"><textarea value={donationType.groups} onChange={(event) => setDonationType({ ...donationType, groups: event.target.value })} placeholder="Gıda Kolisi, Su Tankeri, Ekmek Dağıtımı" rows={5} required /></Field>
+      <button className="add" type="submit"><Plus /> {donationType.id ? "Türü ve Grupları Güncelle" : "Bağış Türü Ekle"}</button>
+      {donationType.id ? <button className="mini" type="button" onClick={() => setDonationType(emptyDonationType())}>Vazgeç</button> : null}
+    </form>
+    {message ? <div className="settings-message" role="status">{message}</div> : null}
+    <table className="records settings-table"><thead><tr><th>PLANLANAN TÜR</th><th>BAĞLI GRUPLAR</th><th>DURUM</th><th>KULLANIM</th><th>İŞLEM</th></tr></thead><tbody>{units.filter((unit) => unit.group === "BAĞIŞ_TÜRÜ").sort((a, b) => a.name.localeCompare(b.name, "tr-TR")).map((unit) => { const groups = donationGroups(unit); const usage = plans.filter((plan) => plan.type === "PARTNER" && plan.planType === unit.name).length; return <tr key={unit.id}><td>{unit.name}</td><td>{groups.join(", ")}</td><td>{unit.status}</td><td>{usage ? `${usage} planda kullanılıyor` : "Kullanılmıyor"}</td><td><button className="mini" type="button" onClick={() => setDonationType({ id: unit.id, name: unit.name, groups: groups.join(", "), status: unit.status })}>Düzenle</button> <button className="mini red" type="button" disabled={usage > 0} title={usage ? "Kullanılan bağış türü silinemez" : "Bağış türünü sil"} onClick={() => removeDonationType(unit)}>Sil</button></td></tr>; })}</tbody></table>
     </> : null}
     {view === "settings-expenses" ? <>
     <div className="section-heading"><span>PLANLAMA AYARLARI</span><h2>Cari firmalar ve gider kalemleri</h2><p>Ödeme yapılacak firmaları ve bu firmalara bağlanacak gider türlerini ayrı ayrı yönetin.</p></div>
