@@ -31,7 +31,7 @@ export function TurkishDateInput({
         aria-hidden="true"
         tabIndex={-1}
         readOnly
-        value={iconOnly ? "" : formatDate(value)}
+        value={iconOnly && !value ? "" : formatDate(value)}
       />
       <input
         className="turkish-date-native"

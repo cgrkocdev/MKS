@@ -4075,7 +4075,7 @@ function Payment({
     [account, setAccount] = useState(accounts.some((item) => item.name === plan.account && item.currency === currencyCode(plan.currency)) ? plan.account ?? "--Seçiniz--" : "--Seçiniz--"),
     [selectedPlanType, setSelectedPlanType] = useState(plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)),
     [selectedGroup, setSelectedGroup] = useState(plan.group),
-    [paymentDate, setPaymentDate] = useState(correction ? existingPaymentDate : today),
+    [paymentDate, setPaymentDate] = useState(correction ? existingPaymentDate : ""),
     [note, setNote] = useState(""),
     [error, setError] = useState(""),
     [showBalanceWarning, setShowBalanceWarning] = useState(false);
