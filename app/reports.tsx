@@ -19,7 +19,6 @@ export const reportTitles = {
 } as const;
 export type ReportPage = keyof typeof reportTitles;
 const months = ["OCAK", "ŞUBAT", "MART", "NİSAN", "MAYIS", "HAZİRAN", "TEMMUZ", "AĞUSTOS", "EYLÜL", "EKİM", "KASIM", "ARALIK"];
-const partnerNames = ["CHASM-E-OMİD", "SENABİL", "GÜZEL ESER", "İNSAN DERNEĞİ", "KEDEV", "HAKİD", "MEWLANA", "DAMAL", "BERR GLOBAL"];
 const planningGroupTypes: Record<string, string[]> = {
   PARTNER: [],
   "CARİ": ["KİRA", "AİDAT", "MUHASEBE", "BANKA MASRAFLARI", "VERGİ VE HARÇLAR", "SİGORTA", "SSK", "KARGO VE KURYE", "DİĞER CARİ GİDER", "ELEKTRİK", "SU", "DOĞALGAZ", "İNTERNET", "TELEFON", "MOBİL HAT", "YAKIT", "DİĞER FATURA", "OFİS MALZEMESİ", "TEMİZLİK MALZEMESİ", "GIDA", "DEMİRBAŞ", "TEKNOLOJİ", "MOBİLYA", "BAKIM / ONARIM", "DİĞER ALIŞVERİŞ"],
@@ -130,7 +129,7 @@ export default function Reports({ type, rows, plans, units }: { type: ReportPage
     }
     if (key === "country" && draft.group === "PARTNER") return unique(units.filter((unit) => unit.group === "PARTNER").map((unit) => unit.country));
     if (key === "company" && draft.group === "PARTNER") {
-      return unique(units.filter((unit) => unit.group === "PARTNER" && partnerNames.includes(unit.name) && (!draft.country || unit.country === draft.country)).map((unit) => unit.name));
+      return unique(units.filter((unit) => unit.group === "PARTNER" && unit.status === "AKTİF" && (!draft.country || unit.country === draft.country)).map((unit) => unit.name));
     }
     if (key === "company" && draft.group === "CARİ") return unique(items.filter((item) => item.group === "CARİ").map((item) => item.company));
     if (key === "year") return unique([...available, String(new Date().getFullYear())]);

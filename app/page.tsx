@@ -34,7 +34,7 @@ import {
   Settings,
 } from "lucide-react";
 type Page =
-  "home" | "cash-in" | "transfer" | "currency" | "cash-out" | "planning" | "settings-users" | "settings-expenses" | "settings-personnel" | "settings-payroll" | ReportPage;
+  "home" | "cash-in" | "transfer" | "currency" | "cash-out" | "planning" | "settings-users" | "settings-partners" | "settings-expenses" | "settings-personnel" | "settings-payroll" | ReportPage;
 export type Row = {
   performedBy?: string;
   kind?: "cash-in" | "cash-out" | "transfer" | "currency";
@@ -113,6 +113,8 @@ export type PaymentUnit = {
   region: string;
   phone: string;
   status: "AKTİF" | "PASİF";
+  contactName?: string;
+  accountInfo?: string;
   title?: string;
   monthlySalary?: number;
   tcNumber?: string;
@@ -217,34 +219,27 @@ function totalsByCurrency<T>(
 }
 const planStatus = (amount: number, paid: number) =>
   amount > 0 && paid >= amount ? "ÖDENDİ" : paid > 0 ? "KISMİ" : "ÖDENMEDİ";
-const outgoingCountries = [
-  "AFGANİSTAN",
-  "BANGLADEŞ",
-  "ÇAD",
-  "ETİYOPYA",
-  "FİLİSTİN",
-  "SERBEST",
-  "SOMALİ",
-  "TANZANYA",
-  "TÜRKİYE",
-  "UGANDA",
-  "YEMEN",
-];
 const partnerCatalog: Array<{
   name: string;
   country: string;
   region: string;
+  contactName: string;
+  phone: string;
+  accountInfo: string;
   status: PaymentUnit["status"];
 }> = [
-  { name: "CHASM-E-OMİD", country: "AFGANİSTAN", region: "KABİL-1", status: "AKTİF" },
-  { name: "SENABİL", country: "FİLİSTİN", region: "GAZZE-1", status: "AKTİF" },
-  { name: "GÜZEL ESER", country: "YEMEN", region: "SANA-1", status: "AKTİF" },
-  { name: "İNSAN DERNEĞİ", country: "TANZANYA", region: "DARÜSSELAM-1", status: "AKTİF" },
-  { name: "KEDEV", country: "ÇAD", region: "ENCEMİNE-1", status: "AKTİF" },
-  { name: "HAKİD", country: "ETİYOPYA", region: "ADDİS ABABA-1", status: "AKTİF" },
-  { name: "MEWLANA", country: "BANGLADEŞ", region: "DAKKA-1", status: "AKTİF" },
-  { name: "DAMAL", country: "SOMALİ", region: "MOGADİŞU-1", status: "AKTİF" },
-  { name: "BERR GLOBAL", country: "UGANDA", region: "KAMPALA-1", status: "AKTİF" },
+  { name: "BERR GLOBAL ULUSLARARASI ORGANİZASYON VE DANIŞMANLIK HİZMETLERİ LTD.ŞTİ.", country: "UGANDA", region: "KAMPALA-1", contactName: "SELİM NAZİK", phone: "5419092377", accountInfo: "Hesap Sahibi: BERR GLOBAL ULUSLARARASI ORGANİZASYON VE DANIŞMANLIK HİZMETLERİ LİMİTED ŞİRKETİ\nKUVEYTTÜRK KATILIM BANKASI A.Ş. FINDIKZADE ŞUBESİ, ŞUBE KODU: 67, SWIFT: KTEFTRIS\nTL IBAN: TR91 0020 5000 0974 6363 9000 01 - Hesap No: 97463639-1\nUSD IBAN: TR10 0020 5000 0974 6363 9001 01 - Hesap No: 97463639-101\nEUR IBAN: TR80 0020 5000 0974 6363 9001 02 - Hesap No: 97463639-102", status: "AKTİF" },
+  { name: "CHASM-E-OMID CHARETY ORGANIZATION", country: "AFGANİSTAN", region: "KABİL-1", contactName: "SAYED NEMATULLAH SADAT", phone: "93791919180", accountInfo: "Hesap Sahibi: SAYED NEMATULLAH SADAT\nKUVEYTTÜRK KATILIM BANKASI\nTL IBAN: TR940020500009792824900001\nUSD IBAN: TR830020500009792824900102", status: "AKTİF" },
+  { name: "MAWLANA ABDUR RASHID SAMAJ KALLAYAN SANGSTHA", country: "BANGLADEŞ", region: "DAKKA-1", contactName: "NEAMAT ULLAH", phone: "5070246857", accountInfo: "Hesap Sahibi: MAWLANA ABDUR RASHID SOMAJ KOLYAN SONGSTHA\nJANATA BANK PLC, Chauddagram Branch, Cumilla South\nŞube Kodu: 00859\nHesap Numarası: 0100126827681\nSWIFT: JANBBDDH", status: "AKTİF" },
+  { name: "DAMAL RELIEF AND DEVELOPMENT ORGANIZATION", country: "SOMALİ", region: "MOGADİŞU-1", contactName: "ISMAIL ALI MOHAMUD", phone: "252612106611", accountInfo: "Hesap Sahibi: DAMAL RELIEF AND DEVELOPMENT ORG\nZİRAAT KATILIM BANKASI SOMALİ, SWIFT: ZKBASOSM\nTL IBAN: SO450014102019000265002\nUSD IBAN: SO720014102019000265001\nEUR IBAN: SO180014102019000265003", status: "AKTİF" },
+  { name: "HABITAT FOUNDATION", country: "SOMALİ", region: "MOGADİŞU-1", contactName: "YUSUF HASSAN ADOW", phone: "252615016925", accountInfo: "Hesap Sahibi: HABITAT FOUNDATION\nZİRAAT KATILIM BANKASI SOMALİ, SWIFT: ZKBASOSM\nHesap Numarası: 0102-840-211110-09000068-000\nUSD IBAN: SO770014102019000068001", status: "AKTİF" },
+  { name: "GÜZEL ESER İNSANİ YARDIM DERNEĞİ", country: "YEMEN", region: "SANA-1", contactName: "HALİL BUZKAN", phone: "5345822767", accountInfo: "Hesap Sahibi: GÜZEL ESER İNSANİ YARDIM DERNEĞİ\nVAKIF KATILIM BANKASI AVCILAR ŞUBESİ, SWIFT: VAKFTRISXXX\nTL IBAN: TR02 0021 0000 0003 3290 3000 01\nUSD IBAN: TR18 0021 0000 0003 3290 3001 01\nEUR IBAN: TR88 0021 0000 0003 3290 3001 02", status: "AKTİF" },
+  { name: "HABEŞİSTAN KALKINMA VE İŞBİRLİĞİ DERNEĞİ", country: "ETİYOPYA", region: "ADDİS ABABA-1", contactName: "IBRAIM HUSSEIN IBRAHIM", phone: "5528031286", accountInfo: "Hesap Sahibi: HABEŞİSTAN KALKINMA VE İŞBİRLİĞİ DERNEĞİ\nTL IBAN: TR51 0020 3000 0213 8856 0000 06\nUSD IBAN: TR78 0020 3000 0213 8856 0000 05", status: "AKTİF" },
+  { name: "KOULİNA YARDIMLAŞMA VE DAYANIŞMA DERNEĞİ (KEDEV)", country: "ÇAD", region: "ENCEMİNE-1", contactName: "BECHIR HISSEINE OUTMANE", phone: "00235951242 42", accountInfo: "Hesap Sahibi: KOULLINA POUR LENTRAIDE ET LE DEVELOPPEMENT\nUnited Bank for Africa (UBA), Banka Kodu: 60008, Şube Kodu: 05702\nHesap Numarası: 70203100159\nSWIFT: UNAFTDND\nUSD Muhabir Banka: CITIBANK New York, Hesap: 36327611, SWIFT: CITIUS33XXX\nEUR Muhabir Banka: NATIXIS Paris, IBAN: FR7630007999990644608100014EUR, SWIFT: NATXFRPPXXX", status: "AKTİF" },
+  { name: "IHA ULUSLARARASI İNSAN DERNEĞİ", country: "TANZANYA", region: "DARÜSSELAM-1", contactName: "ABDULAZİZ GÜVEN", phone: "5547323944", accountInfo: "Hesap Sahibi: IHA ULUSLARARASI İNSAN DERNEĞİ\nALBARAKA TÜRK KATILIM BANKASI MASLAK ŞUBESİ, SWIFT: BTFHTRISXXX\nTL IBAN: TR02 0020 3000 0903 5226 0000 01\nUSD IBAN: TR72 0020 3000 0903 5226 0000 02\nEUR IBAN: TR45 0020 3000 0903 5226 0000 03", status: "AKTİF" },
+  { name: "AL - KHIDMATHUL UMMAH FOUNDATION", country: "SRİ LANKA", region: "COLOMBO", contactName: "MOHAMED FATHIH GAZZALY", phone: "94774464626", accountInfo: "Hesap Sahibi: AL - KHIDMATHUL UMMAH FOUNDATION\nHATTON NATIONAL BANK, WELLAWATTE COLOMBO\nHesap Numarası: 009010482213\nSWIFT: HBLILKLX", status: "AKTİF" },
+  { name: "LAİTH RELİEF OFFİCE", country: "FİLİSTİN", region: "GAZZE-1", contactName: "OSAMA HAMDİ ALKAHLOUT", phone: "", accountInfo: "", status: "AKTİF" },
+  { name: "SENABİL İNSANİ YARDIM DERNEĞİ", country: "FİLİSTİN", region: "GAZZE-1", contactName: "MUHARREM GÜNEŞ", phone: "90 2129458989", accountInfo: "", status: "AKTİF" },
 ];
 const partnerNames = partnerCatalog.map((partner) => partner.name);
 export const planningGroupTypes: Record<string, string[]> = {
@@ -344,14 +339,23 @@ const currentCompanyNames = (units: PaymentUnit[]) => Array.from(new Set(units
   .map((unit) => unit.name)))
   .sort((a, b) => a.localeCompare(b, "tr-TR"));
 const partnerNameAliases: Record<string, string> = {
-    "BERR GLOBAL UGANDA": "BERR GLOBAL",
-    "CHASHM-E-OMID CHARITY ORGANIZATION": "CHASM-E-OMİD",
+    "BERR GLOBAL": "BERR GLOBAL ULUSLARARASI ORGANİZASYON VE DANIŞMANLIK HİZMETLERİ LTD.ŞTİ.",
+    "BERR GLOBAL UGANDA": "BERR GLOBAL ULUSLARARASI ORGANİZASYON VE DANIŞMANLIK HİZMETLERİ LTD.ŞTİ.",
+    "CHASM-E-OMİD": "CHASM-E-OMID CHARETY ORGANIZATION",
+    "CHASHM-E-OMID CHARITY ORGANIZATION": "CHASM-E-OMID CHARETY ORGANIZATION",
+    "MEWLANA": "MAWLANA ABDUR RASHID SAMAJ KALLAYAN SANGSTHA",
+    "DAMAL": "DAMAL RELIEF AND DEVELOPMENT ORGANIZATION",
+    "GÜZEL ESER": "GÜZEL ESER İNSANİ YARDIM DERNEĞİ",
+    "HAKİD": "HABEŞİSTAN KALKINMA VE İŞBİRLİĞİ DERNEĞİ",
+    "KEDEV": "KOULİNA YARDIMLAŞMA VE DAYANIŞMA DERNEĞİ (KEDEV)",
+    "İNSAN DERNEĞİ": "IHA ULUSLARARASI İNSAN DERNEĞİ",
+    "SENABİL": "SENABİL İNSANİ YARDIM DERNEĞİ",
 };
 const normalizePartnerName = (name: string) => partnerNameAliases[name] ?? name;
 const plansSeed: Plan[] = [
   {
     id: 1,
-    company: "BERR GLOBAL",
+    company: "BERR GLOBAL ULUSLARARASI ORGANİZASYON VE DANIŞMANLIK HİZMETLERİ LTD.ŞTİ.",
     type: "PARTNER",
     planType: "GAZZE YARDIMLARI",
     group: "GIDA KOLİSİ",
@@ -367,7 +371,7 @@ const plansSeed: Plan[] = [
   },
   {
     id: 2,
-    company: "BERR GLOBAL",
+    company: "BERR GLOBAL ULUSLARARASI ORGANİZASYON VE DANIŞMANLIK HİZMETLERİ LTD.ŞTİ.",
     type: "PARTNER",
     planType: "GAZZE YARDIMLARI",
     group: "SU TANKERİ",
@@ -383,7 +387,7 @@ const plansSeed: Plan[] = [
   },
   {
     id: 3,
-    company: "BERR GLOBAL",
+    company: "BERR GLOBAL ULUSLARARASI ORGANİZASYON VE DANIŞMANLIK HİZMETLERİ LTD.ŞTİ.",
     type: "PARTNER",
     planType: "GENEL BAĞIŞ",
     group: "GENEL BAĞIŞ",
@@ -399,7 +403,7 @@ const plansSeed: Plan[] = [
   },
   {
     id: 4,
-    company: "CHASM-E-OMİD",
+    company: "CHASM-E-OMID CHARETY ORGANIZATION",
     type: "PARTNER",
     planType: "GENEL BAĞIŞ",
     group: "GENEL BAĞIŞ",
@@ -415,7 +419,7 @@ const plansSeed: Plan[] = [
   },
   {
     id: 2026102701,
-    company: "BERR GLOBAL",
+    company: "BERR GLOBAL ULUSLARARASI ORGANİZASYON VE DANIŞMANLIK HİZMETLERİ LTD.ŞTİ.",
     type: "PARTNER",
     planType: "GAZZE YARDIMLARI",
     group: "SU TANKERİ",
@@ -446,7 +450,7 @@ const plansSeed: Plan[] = [
     [2026102710, "YURTİÇİ YARDIMLAR", "NAKDİ YARDIM", 400, 5],
   ].map(([id, planType, group, unitPrice, quantity]) => ({
     id: Number(id),
-    company: "BERR GLOBAL",
+    company: "BERR GLOBAL ULUSLARARASI ORGANİZASYON VE DANIŞMANLIK HİZMETLERİ LTD.ŞTİ.",
     type: "PARTNER",
     planType: String(planType),
     group: String(group),
@@ -707,7 +711,9 @@ const partnerUnitsSeed: PaymentUnit[] = partnerCatalog.map((partner, index) => (
   branch,
   country: partner.country,
   region: partner.region,
-  phone: "",
+  phone: partner.phone,
+  contactName: partner.contactName,
+  accountInfo: partner.accountInfo,
   status: partner.status,
 }));
 const expenseUnitsSeed: PaymentUnit[] = planningGroups
@@ -728,21 +734,12 @@ const expenseUnitsSeed: PaymentUnit[] = planningGroups
 const paymentUnitsSeed: PaymentUnit[] = [...partnerUnitsSeed, ...expenseUnitsSeed];
 const completePaymentUnits = (saved: unknown): PaymentUnit[] => {
   const savedUnits = Array.isArray(saved) ? saved as PaymentUnit[] : [];
-  const catalog = partnerUnitsSeed.map((catalogUnit) => {
-    const stored = savedUnits.find(
-      (unit) => unit?.name === catalogUnit.name && unit?.group === catalogUnit.group,
-    );
-    return stored
-      ? { ...stored, name: catalogUnit.name, group: catalogUnit.group, country: catalogUnit.country, region: catalogUnit.region }
-      : catalogUnit;
-  });
-  const custom = savedUnits
+  if (!savedUnits.length) return paymentUnitsSeed;
+  return savedUnits
     .map((unit) => ({ ...unit, group: normalizePlanningGroup(unit.group) }))
-    .filter((unit) => unit?.name && !catalog.some((item) => item.name === unit.name && item.group === unit.group))
-    .filter((unit) => unit.group !== "PERSONEL" || !planningGroupTypes.PERSONEL.includes(unit.name));
-  return [...catalog, ...custom].filter((unit, index, allUnits) =>
-    allUnits.findIndex((item) => item.group === unit.group && item.name === unit.name) === index,
-  );
+    .filter((unit) => unit?.name)
+    .filter((unit) => unit.group !== "PERSONEL" || !planningGroupTypes.PERSONEL.includes(unit.name))
+    .filter((unit, index, allUnits) => allUnits.findIndex((item) => item.group === unit.group && item.name === unit.name) === index);
 };
 
 export default function Home() {
@@ -1170,6 +1167,7 @@ export default function Home() {
             />
             {open === "settings" && <div className="sub">
               <Sub text="Kullanıcı Yönetimi" on={page === "settings-users"} click={() => go("settings-users")} />
+              <Sub text="Partner Yönetimi" on={page === "settings-partners"} click={() => go("settings-partners")} />
               <Sub text="Cari Gider Kalemleri" on={page === "settings-expenses"} click={() => go("settings-expenses")} />
               <Sub text="Personel Yönetimi" on={page === "settings-personnel"} click={() => go("settings-personnel")} />
               <Sub text="Bordro İşlemleri" on={page === "settings-payroll"} click={() => go("settings-payroll")} />
@@ -1262,7 +1260,7 @@ export default function Home() {
           ) : page === "planning" ? (
             <Planning plans={plans} setPlans={setPlans} units={units} setUnits={setUnits} openPay={(plan) => setPaying({ plan, correction: false })} />
           ) : page.startsWith("settings-") ? (
-            <UserSettings view={page as "settings-users" | "settings-expenses" | "settings-personnel" | "settings-payroll"} units={units} setUnits={setUnits} plans={plans} setPlans={setPlans} rows={rows} />
+            <UserSettings view={page as "settings-users" | "settings-partners" | "settings-expenses" | "settings-personnel" | "settings-payroll"} units={units} setUnits={setUnits} plans={plans} setPlans={setPlans} rows={rows} />
           ) : page === "cash-out" ? (
             <CashOut
               plans={plans}
@@ -1568,6 +1566,7 @@ function title(p: Page) {
       "cash-out": "KASA ÇIKIŞ",
       planning: "FİRMA ÖDEME PLANLAMA",
       "settings-users": "KULLANICI YÖNETİMİ",
+      "settings-partners": "PARTNER YÖNETİMİ",
       "settings-expenses": "CARİ GİDER KALEMLERİ",
       "settings-personnel": "PERSONEL YÖNETİMİ",
       "settings-payroll": "BORDRO İŞLEMLERİ",
@@ -1876,7 +1875,6 @@ function CashOut({ plans, rows, units, openPay, deletePlan }: { plans: Plan[]; r
   const availableGroups = ["PARTNER", "CARİ", "PERSONEL"];
   const categoryPlans = plans.filter((plan) => query.group === "TÜMÜ" || cashOutCategory(plan.type) === query.group);
   const countryOptions = Array.from(new Set([
-    ...partnerCatalog.map((partner) => partner.country),
     ...units.filter((unit) => cashOutCategory(unit.group) === "PARTNER").map((unit) => unit.country),
   ].filter(Boolean))).sort((a, b) => a.localeCompare(b, "tr-TR"));
   const groupCompanies = Array.from(new Set([
@@ -2061,7 +2059,7 @@ function CashPage({
   setRows,
   currentUser,
 }: {
-  type: Exclude<Page, "home" | "planning" | "settings-users" | "settings-expenses" | "settings-personnel" | "settings-payroll" | ReportPage>;
+  type: Exclude<Page, "home" | "planning" | "settings-users" | "settings-partners" | "settings-expenses" | "settings-personnel" | "settings-payroll" | ReportPage>;
   rows: Row[];
   setRows: (r: Row[]) => void;
   currentUser: string;
@@ -2838,7 +2836,7 @@ function Planning({
   const [plannedType, setPlannedType] = useState("TÜMÜ");
   const [unitStatus, setUnitStatus] = useState("TÜMÜ");
   const [unitSearch, setUnitSearch] = useState("");
-  const [firm, setFirm] = useState("BERR GLOBAL");
+  const [firm, setFirm] = useState(partnerNames[0] ?? "");
   const [cariCompany, setCariCompany] = useState("");
   const [yearFilter, setYearFilter] = useState("--Seçiniz--");
   const [monthFilter, setMonthFilter] = useState("--Seçiniz--");
@@ -2849,16 +2847,19 @@ function Planning({
   const [selectedPlans, setSelectedPlans] = useState<number[]>([]);
   const [deleteError, setDeleteError] = useState("");
   const [showPlanArchive, setShowPlanArchive] = useState(false);
+  const partnerCompanies = Array.from(new Set(units
+    .filter((unit) => unit.group === "PARTNER" && unit.status === "AKTİF")
+    .map((unit) => unit.name)))
+    .sort((a, b) => a.localeCompare(b, "tr-TR"));
   const companies = plannedGroup === "PERSONEL"
     ? Array.from(new Set(units.filter((unit) => unit.group === "PERSONEL").map((unit) => unit.name))).sort((a, b) => a.localeCompare(b, "tr-TR"))
     : plannedGroup === "CARİ"
       ? currentExpenseNames(units)
-      : planningGroupTypes[plannedGroup] ?? [];
+      : plannedGroup === "PARTNER" ? partnerCompanies : planningGroupTypes[plannedGroup] ?? [];
   const cariCompanies = currentCompanyNames(units);
   const visibleUnits = units.filter(
     (unit) =>
       unit.group === plannedGroup &&
-      (plannedGroup !== "PARTNER" || partnerNames.includes(unit.name)) &&
       (plannedType === "TÜMÜ" || unit.name === plannedType) &&
       (unitStatus === "TÜMÜ" || unit.status === unitStatus) &&
       `${unit.name} ${unit.country} ${unit.region}`
@@ -2926,7 +2927,7 @@ function Planning({
         </div>
         <div className="planning-master">
           <div className="plan-select">
-            <div className="filter-heading"><h3><Filter /> Filtrele</h3><button onClick={() => { setUnitStatus("TÜMÜ"); setPlannedGroup("PARTNER"); setPlannedType("TÜMÜ"); setFirm(partnerNames[0]); setUnitSearch(""); }}>Filtreleri Temizle</button></div>
+            <div className="filter-heading"><h3><Filter /> Filtrele</h3><button onClick={() => { setUnitStatus("TÜMÜ"); setPlannedGroup("PARTNER"); setPlannedType("TÜMÜ"); setFirm(partnerCompanies[0] ?? ""); setUnitSearch(""); }}>Filtreleri Temizle</button></div>
             <Field l="ŞUBE (KAMPÜS) SORGU">
               <Select v={branch} set={() => {}} o={[branch]} />
             </Field>
@@ -2945,7 +2946,7 @@ function Planning({
                   setPlannedType("TÜMÜ");
                   const nextNames = group === "PERSONEL"
                     ? units.filter((unit) => unit.group === "PERSONEL").map((unit) => unit.name)
-                    : group === "CARİ" ? currentExpenseNames(units) : planningGroupTypes[group] ?? [];
+                    : group === "CARİ" ? currentExpenseNames(units) : group === "PARTNER" ? partnerCompanies : planningGroupTypes[group] ?? [];
                   setFirm(nextNames[0] ?? "");
                   if (group === "CARİ") setCariCompany(cariCompanies[0] ?? "");
                   setPlanTypeFilter("--Seçiniz--");
@@ -3306,6 +3307,7 @@ function Planning({
       {planShow && (
         <PlanModal
           companies={plannedGroup === "CARİ" ? cariCompanies : companies}
+          partnerCompanies={partnerCompanies}
           expenseTypes={currentExpenseNames(units)}
           initial={editingPlan ?? undefined}
           defaultCompany={planCompany ?? (plannedGroup === "CARİ" ? cariCompany : firm)}
@@ -3403,7 +3405,12 @@ function PaymentUnitModal({
   units: PaymentUnit[];
   plans: Plan[];
 }) {
-  const defaultPartner = partnerCatalog.find((partner) => partner.name === defaultName);
+  const partnerOptions = units
+    .filter((unit) => unit.group === "PARTNER" && (unit.status === "AKTİF" || unit.name === initial?.name))
+    .sort((a, b) => a.name.localeCompare(b.name, "tr-TR"));
+  const partnerCountries = Array.from(new Set(partnerOptions.map((partner) => partner.country).filter(Boolean)))
+    .sort((a, b) => a.localeCompare(b, "tr-TR"));
+  const defaultPartner = partnerOptions.find((partner) => partner.name === defaultName);
   const defaultPersonnelYear = initialPlan?.year ?? String(new Date().getFullYear());
   const defaultPersonnelMonth = initialPlan?.month ?? months[new Date().getMonth()];
   const defaultPersonnelType = initialPlan?.planType ?? planningGroupTypes.PERSONEL[0];
@@ -3442,10 +3449,10 @@ function PaymentUnitModal({
     durationMonths: 1,
   });
   const [error, setError] = useState("");
-  const hasCountrySelection = outgoingCountries.includes(form.country);
+  const hasCountrySelection = partnerCountries.includes(form.country);
   const countryPartners = hasCountrySelection
-    ? partnerCatalog.filter((partner) => partner.country === form.country)
-    : partnerCatalog;
+    ? partnerOptions.filter((partner) => partner.country === form.country)
+    : partnerOptions;
   const countryRegions = Array.from(
     new Set(countryPartners.map((partner) => partner.region)),
   );
@@ -3455,7 +3462,7 @@ function PaymentUnitModal({
     .sort((a, b) => a.localeCompare(b, "tr-TR"));
   const expenseOptions = currentExpenseNames(units);
   const companyOptions = currentCompanyNames(units);
-  const namesForGroup = (group: string) => group === "CARİ" ? companyOptions : planningGroupTypes[group] ?? [];
+  const namesForGroup = (group: string) => group === "CARİ" ? companyOptions : group === "PARTNER" ? partnerOptions.map((partner) => partner.name) : planningGroupTypes[group] ?? [];
   const personnelYears = Array.from(new Set([
     String(new Date().getFullYear() - 1),
     String(new Date().getFullYear()),
@@ -3590,7 +3597,7 @@ function PaymentUnitModal({
           <Select
             v={form.country}
             set={(country) => {
-              const matches = partnerCatalog.filter((partner) => partner.country === country);
+              const matches = partnerOptions.filter((partner) => partner.country === country);
               setForm({
                 ...form,
                 country,
@@ -3599,7 +3606,7 @@ function PaymentUnitModal({
                 status: matches[0]?.status ?? "AKTİF",
               });
             }}
-            o={["--Seçiniz--", ...outgoingCountries]}
+            o={["--Seçiniz--", ...partnerCountries]}
           />
         </Field> : null}
         {form.group === "PARTNER" ? <Field l="GİDEN BÖLGE (İSTEĞE BAĞLI)">
@@ -3765,6 +3772,7 @@ function PlanModal({
   close,
   save,
   companies,
+  partnerCompanies,
   expenseTypes,
   initial,
   defaultCompany,
@@ -3773,6 +3781,7 @@ function PlanModal({
   close: () => void;
   save: (p: PlanInput) => void;
   companies: string[];
+  partnerCompanies: string[];
   expenseTypes: string[];
   initial?: Plan;
   defaultCompany: string;
@@ -3781,10 +3790,10 @@ function PlanModal({
   const initialPlanningGroup =
     initial?.type && planningGroups.includes(initial.type)
       ? initial.type
-      : partnerNames.includes(initial?.company ?? "")
+      : partnerCompanies.includes(initial?.company ?? "")
         ? "PARTNER"
         : defaultPaymentGroup;
-  const availableTypes = initialPlanningGroup === "PARTNER" ? planningGroupTypes.PARTNER : companies;
+  const availableTypes = initialPlanningGroup === "PARTNER" ? partnerCompanies : companies;
   const [f, setF] = useState({
     company: availableTypes.includes(initial?.company ?? "")
       ? initial!.company
@@ -3846,7 +3855,7 @@ function PlanModal({
               setF({
                 ...f,
                 type: group,
-                company: group === "PARTNER" ? planningGroupTypes.PARTNER[0] ?? "" : companies[0] ?? "",
+                company: group === "PARTNER" ? partnerCompanies[0] ?? "" : companies[0] ?? "",
                 planType: group === "PARTNER" ? partnerPlanTypes[0] : group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : expenseTypes[0] ?? "",
                 group: group === "PARTNER" ? partnerPlanTypeGroups[partnerPlanTypes[0]][0] : group === "PERSONEL" ? planningGroupTypes.PERSONEL[0] : expenseTypes[0] ?? "",
                 currency: group === "PERSONEL" ? "TRY" : f.currency,
@@ -3883,7 +3892,7 @@ function PlanModal({
           <Select
             v={f.company}
             set={(v) => setF({ ...f, company: v, group: f.type === "PARTNER" ? f.group : f.type === "PERSONEL" ? f.planType : f.group })}
-            o={f.type === "PARTNER" ? planningGroupTypes.PARTNER : companies}
+            o={f.type === "PARTNER" ? partnerCompanies : companies}
           />
         </Field>
         <Field l="KAYIT TARİHİ">
@@ -4019,9 +4028,8 @@ function Payment({
     : 0;
   const projectedBalance = currentBalance + existingOnSelectedAccount - amount;
   const paymentUnit = units.find((unit) => unit.name === plan.company && unit.group === (plan.type === "CARİ" ? "CARİ_FİRMA" : plan.type));
-  const partner = partnerCatalog.find((item) => item.name === plan.company);
-  const outgoingCountry = paymentUnit?.country || partner?.country || "—";
-  const outgoingRegion = paymentUnit?.region || partner?.region || "—";
+  const outgoingCountry = paymentUnit?.country || "—";
+  const outgoingRegion = paymentUnit?.region || "—";
   const paidGroup = plan.type === "CARİ" ? "CARİ ÖDEME" : `${plan.type} ÖDEMESİ`;
   const planTypeOptions = plan.type === "CARİ"
     ? Array.from(new Set(units.filter((unit) => unit.group === "CARİ" && unit.status === "AKTİF").map((unit) => unit.name)))
@@ -4174,13 +4182,15 @@ function Payment({
   );
 }
 type ManagedUser = { id: number; username: string; displayName: string; role: "admin" | "user"; active: boolean };
-function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: "settings-users" | "settings-expenses" | "settings-personnel" | "settings-payroll"; units: PaymentUnit[]; setUnits: (units: PaymentUnit[]) => void; plans: Plan[]; setPlans: (plans: Plan[]) => void; rows: Row[] }) {
+function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: "settings-users" | "settings-partners" | "settings-expenses" | "settings-personnel" | "settings-payroll"; units: PaymentUnit[]; setUnits: (units: PaymentUnit[]) => void; plans: Plan[]; setPlans: (plans: Plan[]) => void; rows: Row[] }) {
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const emptyUserForm = () => ({ id: 0, displayName: "", username: "", password: "", role: "user" as "admin" | "user", active: true });
   const [form, setForm] = useState(emptyUserForm);
   const [message, setMessage] = useState("");
   const [expenseName, setExpenseName] = useState("");
   const [companyName, setCompanyName] = useState("");
+  const emptyPartner = () => ({ id: 0, name: "", country: "", region: "", contactName: "", phone: "", accountInfo: "", status: "AKTİF" as PaymentUnit["status"] });
+  const [partner, setPartner] = useState(emptyPartner);
   const emptyPersonnel = () => ({ id: 0, name: "", title: "", tcNumber: "", sgkNumber: "", iban: "", hireDate: "", workDays: "30", monthlySalary: "", sgkEmployeeRate: "14", unemploymentEmployeeRate: "1", incomeTaxRate: "15", stampTaxRate: "0.759", sgkEmployerRate: "15.5", unemploymentEmployerRate: "2", year: String(new Date().getFullYear()), month: months[new Date().getMonth()], due: today });
   const [personnel, setPersonnel] = useState(emptyPersonnel);
   const load = useCallback(async () => {
@@ -4261,6 +4271,41 @@ function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: 
     setUnits(units.filter((item) => item.id !== unit.id));
     setMessage(`${unit.name} firması silindi.`);
   };
+  const savePartner = (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = partner.name.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR");
+    const country = partner.country.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR");
+    if (!name || !country) { setMessage("Partner adı ve ülke zorunludur."); return; }
+    const duplicate = units.find((unit) => unit.group === "PARTNER" && unit.id !== partner.id && unit.name.toLocaleUpperCase("tr-TR") === name);
+    if (duplicate) { setMessage("Bu partner zaten kayıtlı."); return; }
+    const existing = units.find((unit) => unit.group === "PARTNER" && unit.id === partner.id);
+    const unit: PaymentUnit = {
+      id: existing?.id ?? createNumericId(),
+      scope: "Genel",
+      group: "PARTNER",
+      name,
+      branch,
+      country,
+      region: partner.region.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR"),
+      contactName: partner.contactName.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR"),
+      phone: partner.phone.trim(),
+      accountInfo: partner.accountInfo.trim(),
+      status: partner.status,
+    };
+    setUnits(existing ? units.map((item) => item.id === existing.id ? unit : item) : [...units, unit]);
+    if (existing && existing.name !== name) {
+      setPlans(plans.map((plan) => plan.type === "PARTNER" && plan.company === existing.name ? { ...plan, company: name } : plan));
+    }
+    setPartner(emptyPartner());
+    setMessage(existing ? "Partner bilgileri güncellendi." : "Partner eklendi.");
+  };
+  const removePartner = (unit: PaymentUnit) => {
+    const usage = plans.filter((plan) => plan.type === "PARTNER" && plan.company === unit.name).length;
+    if (usage) { setMessage(`${unit.name} ${usage} planda kullanıldığı için silinemez.`); return; }
+    setUnits(units.filter((item) => item.id !== unit.id));
+    if (partner.id === unit.id) setPartner(emptyPartner());
+    setMessage(`${unit.name} partner listesinden çıkarıldı.`);
+  };
   return <section className="user-settings">
     {view === "settings-users" ? <>
     <div className="section-heading"><span>AYARLAR</span><h2>Giriş yapan kullanıcılar</h2><p>Kullanıcı adı ve şifreyle sisteme girecek kişileri tanımlayın.</p></div>
@@ -4275,6 +4320,22 @@ function UserSettings({ view, units, setUnits, plans, setPlans, rows }: { view: 
     </form>
     {message ? <div className="settings-message" role="status">{message}</div> : null}
     <table className="records settings-table"><thead><tr><th>AD SOYAD</th><th>KULLANICI ADI</th><th>YETKİ</th><th>DURUM</th><th>İŞLEM</th></tr></thead><tbody>{users.map((user) => <tr key={user.id}><td>{user.displayName}</td><td>{user.username}</td><td>{user.role === "admin" ? "YÖNETİCİ" : "KULLANICI"}</td><td>{user.active ? "AKTİF" : "PASİF"}</td><td><button className="mini" type="button" onClick={() => setForm({ id: user.id, displayName: user.displayName, username: user.username, password: "", role: user.role, active: user.active })}>Düzenle</button> <button className="mini red" type="button" onClick={() => void remove(user.id)}>Sil</button></td></tr>)}</tbody></table>
+    </> : null}
+    {view === "settings-partners" ? <>
+    <div className="section-heading"><span>PLANLAMA AYARLARI</span><h2>Partner yönetimi</h2><p>Giden ülke, partner, yetkili, telefon ve hesap bilgilerini yönetin. Mevcut planlarda kullanılan partnerler silinemez.</p></div>
+    <form className="user-form personnel-form" onSubmit={savePartner}>
+      <Field l="PARTNER ADI"><input value={partner.name} onChange={(event) => setPartner({ ...partner, name: event.target.value })} required /></Field>
+      <Field l="GİDEN ÜLKE"><input value={partner.country} onChange={(event) => setPartner({ ...partner, country: event.target.value })} required /></Field>
+      <Field l="BÖLGE"><input value={partner.region} onChange={(event) => setPartner({ ...partner, region: event.target.value })} /></Field>
+      <Field l="YETKİLİ ADI SOYADI"><input value={partner.contactName} onChange={(event) => setPartner({ ...partner, contactName: event.target.value })} /></Field>
+      <Field l="TELEFON"><input value={partner.phone} onChange={(event) => setPartner({ ...partner, phone: event.target.value })} /></Field>
+      <Field l="DURUM"><Select v={partner.status} set={(status) => setPartner({ ...partner, status: status as PaymentUnit["status"] })} o={["AKTİF", "PASİF"]} /></Field>
+      <Field l="HESAP BİLGİLERİ"><textarea value={partner.accountInfo} onChange={(event) => setPartner({ ...partner, accountInfo: event.target.value })} rows={5} /></Field>
+      <button className="add" type="submit"><Plus /> {partner.id ? "Partneri Güncelle" : "Partner Ekle"}</button>
+      {partner.id ? <button className="mini" type="button" onClick={() => setPartner(emptyPartner())}>Vazgeç</button> : null}
+    </form>
+    {message ? <div className="settings-message" role="status">{message}</div> : null}
+    <table className="records settings-table"><thead><tr><th>ÜLKE</th><th>PARTNER</th><th>YETKİLİ</th><th>TELEFON</th><th>DURUM</th><th>KULLANIM</th><th>İŞLEM</th></tr></thead><tbody>{units.filter((unit) => unit.group === "PARTNER").sort((a, b) => a.country.localeCompare(b.country, "tr-TR") || a.name.localeCompare(b.name, "tr-TR")).map((unit) => { const usage = plans.filter((plan) => plan.type === "PARTNER" && plan.company === unit.name).length; return <tr key={unit.id}><td>{unit.country}</td><td>{unit.name}</td><td>{unit.contactName || "—"}</td><td>{unit.phone || "—"}</td><td>{unit.status}</td><td>{usage ? `${usage} planda kullanılıyor` : "Kullanılmıyor"}</td><td><button className="mini" type="button" onClick={() => setPartner({ id: unit.id, name: unit.name, country: unit.country, region: unit.region, contactName: unit.contactName ?? "", phone: unit.phone, accountInfo: unit.accountInfo ?? "", status: unit.status })}>Düzenle</button> <button className="mini red" type="button" disabled={usage > 0} title={usage ? "Kullanılan partner silinemez" : "Partneri sil"} onClick={() => removePartner(unit)}>Sil</button></td></tr>; })}</tbody></table>
     </> : null}
     {view === "settings-expenses" ? <>
     <div className="section-heading"><span>PLANLAMA AYARLARI</span><h2>Cari firmalar ve gider kalemleri</h2><p>Ödeme yapılacak firmaları ve bu firmalara bağlanacak gider türlerini ayrı ayrı yönetin.</p></div>

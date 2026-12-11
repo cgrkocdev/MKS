@@ -23,7 +23,20 @@ const taxonomy = {
   ZEKAT: ["ZEKAT"],
 };
 const planTypes = Object.keys(taxonomy);
-const partners = ["CHASM-E-OMİD", "SENABİL", "GÜZEL ESER", "İNSAN DERNEĞİ", "KEDEV", "HAKİD", "MEWLANA", "DAMAL", "BERR GLOBAL"];
+const partners = [
+  "BERR GLOBAL ULUSLARARASI ORGANİZASYON VE DANIŞMANLIK HİZMETLERİ LTD.ŞTİ.",
+  "CHASM-E-OMID CHARETY ORGANIZATION",
+  "MAWLANA ABDUR RASHID SAMAJ KALLAYAN SANGSTHA",
+  "DAMAL RELIEF AND DEVELOPMENT ORGANIZATION",
+  "HABITAT FOUNDATION",
+  "GÜZEL ESER İNSANİ YARDIM DERNEĞİ",
+  "HABEŞİSTAN KALKINMA VE İŞBİRLİĞİ DERNEĞİ",
+  "KOULİNA YARDIMLAŞMA VE DAYANIŞMA DERNEĞİ (KEDEV)",
+  "IHA ULUSLARARASI İNSAN DERNEĞİ",
+  "AL - KHIDMATHUL UMMAH FOUNDATION",
+  "LAİTH RELİEF OFFİCE",
+  "SENABİL İNSANİ YARDIM DERNEĞİ",
+];
 const date = (month, day) => `2026-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 const status = (amount, paid) => amount > 0 && paid >= amount ? "ÖDENDİ" : paid > 0 ? "KISMİ" : "ÖDENMEDİ";
 const balances = new Map(accounts.map((account) => [account.name, 0]));
