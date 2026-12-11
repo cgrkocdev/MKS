@@ -14,13 +14,21 @@ const taxonomy = {
   "GENEL BAĞIŞ": ["GENEL BAĞIŞ"],
   "GIDA KOLİSİ": ["GIDA KOLİSİ"],
   İFTAR: ["İFTAR"],
+  "KATARAKT AMELİYATI": ["KATARAKT AMELİYATI"],
   KUMBARA: ["KUMBARA"],
   "KUR'AN-I KERİM": ["KUR'AN-I KERİM"],
+  "MISIR'DAKİ GAZZELİ AİLELER": ["MISIR'DAKİ GAZZELİ AİLELER"],
   "TOPLU YEMEK": ["TOPLU YEMEK"],
   YETİM: ["YETİM"],
   "YETİM GİYİM": ["YETİM GİYİM"],
   "YURTİÇİ YARDIMLAR": ["AKÜLÜ TEKERLEKLİ SANDALYE", "FATURA DESTEĞİ", "GIDA KOLİSİ", "NAKDİ YARDIM", "YETİM", "ZİMEM DEFTERİ"],
   ZEKAT: ["ZEKAT"],
+  "BAMBU EV": ["BAMBU EV"],
+  GAZZE: ["GAZZE"],
+  "KALICI ESER": ["KALICI ESER"],
+  KURBAN: ["KURBAN"],
+  SAĞLIK: ["SAĞLIK"],
+  "SU KUYUSU": ["SU KUYUSU"],
 };
 const planTypes = Object.keys(taxonomy);
 const partners = [
