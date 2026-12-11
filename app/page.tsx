@@ -1331,7 +1331,7 @@ export default function Home() {
           units={units}
           currentUser={currentUser}
           close={() => setPaying(null)}
-          pay={(amount, account, note, planType, paymentGroup) => {
+          pay={(amount, account, note, planType, paymentGroup, paymentDate) => {
             const activePlan = paying.plan;
             const updatedCompany = activePlan.company;
             const updatedGroup = activePlan.type === "PERSONEL" ? activePlan.group : paymentGroup;
@@ -1345,13 +1345,14 @@ export default function Home() {
                 group: updatedGroup,
                 paid: correctedPaid,
                 account,
-                lastPaidDate: today,
+                lastPaidDate: paymentDate,
                 payment: planStatus(plan.amount, correctedPaid),
               } : plan));
               setRows([
                 {
                   id: createNumericId(),
-                  date: today,
+                  date: paymentDate,
+                  recordDate: today,
                   movement: "ÇIKIŞ",
                   payment: accounts.find((item) => item.name === account)?.type ?? "NAKİT",
                   account,
@@ -1379,7 +1380,7 @@ export default function Home() {
                       group: updatedGroup,
                       paid: p.paid + paidAmount,
                       account,
-                      lastPaidDate: today,
+                      lastPaidDate: paymentDate,
                       payment: planStatus(p.amount, p.paid + paidAmount),
                     }
                   : p,
@@ -1388,7 +1389,8 @@ export default function Home() {
             setRows([
               {
                 id: createNumericId(),
-                date: today,
+                date: paymentDate,
+                recordDate: today,
                 movement: "ÇIKIŞ",
                 payment: accounts.find((item) => item.name === account)?.type ?? "NAKİT",
                 account,
@@ -4062,16 +4064,18 @@ function Payment({
   units: PaymentUnit[];
   currentUser: string;
   close: () => void;
-  pay: (n: number, a: string, note: string, planType: string, paymentGroup: string) => void;
+  pay: (n: number, a: string, note: string, planType: string, paymentGroup: string, paymentDate: string) => void;
 }) {
   const configuredPartnerTaxonomy = partnerTaxonomyFromUnits(units);
   const configuredPartnerPlanTypes = Object.keys(configuredPartnerTaxonomy);
   const remaining = Math.max(0, plan.amount - plan.paid);
   const maximumAmount = correction ? plan.amount : remaining;
+  const existingPaymentDate = transactions.map((transaction) => transaction.date).filter(isValidIsoDate).sort().at(-1) ?? plan.lastPaidDate ?? today;
   const [amount, setAmount] = useState(correction ? plan.paid : remaining),
     [account, setAccount] = useState(accounts.some((item) => item.name === plan.account && item.currency === currencyCode(plan.currency)) ? plan.account ?? "--Seçiniz--" : "--Seçiniz--"),
     [selectedPlanType, setSelectedPlanType] = useState(plan.planType ?? (plan.type === "PARTNER" ? inferPartnerPlanType(plan.group) : plan.company)),
     [selectedGroup, setSelectedGroup] = useState(plan.group),
+    [paymentDate, setPaymentDate] = useState(correction ? existingPaymentDate : today),
     [note, setNote] = useState(""),
     [error, setError] = useState(""),
     [showBalanceWarning, setShowBalanceWarning] = useState(false);
@@ -4098,6 +4102,10 @@ function Payment({
       ? configuredPartnerPlanTypes
       : planningGroupTypes.PERSONEL;
   const submitPayment = () => {
+    if (!isValidIsoDate(paymentDate)) {
+      setError("Geçerli bir ödenen tarihi seçiniz.");
+      return;
+    }
     if (account === "--Seçiniz--") {
       setError("Ödeme gönderilecek kasa veya banka hesabını seçiniz.");
       return;
@@ -4113,7 +4121,7 @@ function Payment({
       return;
     }
     setError("");
-    pay(amount, account, note, selectedPlanType, selectedGroup);
+    pay(amount, account, note, selectedPlanType, selectedGroup, paymentDate);
   };
   return (
     <Modal title={correction ? "ÖDEME GÜNCELLEME FORMU" : "ÖDEME FORMU"} close={close} className="payment-modal">
@@ -4144,7 +4152,7 @@ function Payment({
             <input value={outgoingRegion} readOnly />
           </Field>
           <Field l="ÖDENEN TARİHİ">
-            <input value={formatDate(today)} readOnly />
+            <TurkishDateInput value={paymentDate} setValue={(value) => { setPaymentDate(value); setError(""); }} />
           </Field>
           <Field l="ÖDENEN GRUP">
             <input value={paidGroup} readOnly />
@@ -4216,7 +4224,7 @@ function Payment({
         </div>
         <div>
           <button type="button" onClick={() => setShowBalanceWarning(false)}>Hayır</button>
-          <button type="button" className="confirm" onClick={() => { setShowBalanceWarning(false); setError(""); pay(amount, account, note, selectedPlanType, selectedGroup); }}>Evet, devam et</button>
+          <button type="button" className="confirm" onClick={() => { setShowBalanceWarning(false); setError(""); pay(amount, account, note, selectedPlanType, selectedGroup, paymentDate); }}>Evet, devam et</button>
         </div>
       </div> : null}
       {error ? <div className="payment-error">{error}</div> : null}
